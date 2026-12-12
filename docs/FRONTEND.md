@@ -1,0 +1,25 @@
+# Frontend experience
+
+The ResolveAI interface presents three questions first: **What needs attention? What is the agent doing? What decision is needed from a person?** It keeps the real issue, evidence, product requirements and engineering review in one workspace.
+
+## Design system
+
+The shared shell in `apps/web/src/components/app-shell.tsx` supplies desktop navigation, a mobile drawer, a keyboard navigation panel (`Ctrl/⌘ K`), a theme switch and a persistent request action. `globals.css` defines the light and dark palettes, type scale, spacing, borders, focus states, panels, status pills and responsive layouts. Light mode uses a quiet canvas, white surfaces and restrained indigo. Dark mode keeps the same hierarchy on deep neutral surfaces. Motion is reduced when the operating system requests it.
+
+## Main journeys
+
+| Journey | UI behavior | Source of truth |
+| --- | --- | --- |
+| New request | One natural-language field; a short title is suggested from the first sentence and can be edited. | Existing issue creation API still requires a title and description. |
+| Requests | List with actual statuses and client-side status filter. | Organisation-scoped issue API. |
+| Issue workspace | Conversation and evidence sit side by side on wide screens and stack on mobile. Classification, workflow runs, root cause, product requirements, engineering proposals and follow-ups stay on the page. | Existing issue detail and SSE endpoints. |
+| Engineering review | Shows exact source, base commit, patch hash, diff, baseline and patched test outcomes before approval controls. | Existing proposal and approval APIs. |
+| Overview | Shows actual organisation membership and role, with links to requests and follow-ups. | Auth session and organisation API. |
+
+The shell does not weaken server permissions. Approval and publication still require their existing backend checks. No sample metric is displayed as a real result.
+
+## Verification and limits
+
+`npm run build` completed with TypeScript checking. The rebuilt local web container served the landing and request pages. Desktop and mobile browser review confirmed the request form, navigation, mobile drawer and responsive layout. The backend API tests remain separate from these visual checks.
+
+The navigation panel is a fast route picker, not a full-text issue or document search. There is no dedicated integrations, audit or settings page because the backend and navigation do not yet expose complete user flows for them. Several secondary pages still use the shared panels and form styles rather than specialised document or analytics components. Live agent results remain constrained by the Bedrock SSL issue described in [limitations](LIMITATIONS.md).

@@ -12,6 +12,7 @@ ResolveAI accepts a request, gathers missing context, investigates bugs against 
 | --- | --- |
 | Run the system | [Quick start](#quick-start) and [deployment guide](docs/DEPLOYMENT.md) |
 | Understand the design | [Architecture](docs/ARCHITECTURE.md) and [security](docs/SECURITY.md) |
+| Explore the interface | [Frontend experience](docs/FRONTEND.md) |
 | Reproduce the five assignment scenarios | [Demo guide](docs/DEMO_GUIDE.md) |
 | Review evidence and scope | [Evaluation](docs/EVALUATION.md), [requirements](docs/REQUIREMENTS.md), [limitations](docs/LIMITATIONS.md) |
 | Understand design tradeoffs | [Decision log](docs/DECISION_LOG.md) |

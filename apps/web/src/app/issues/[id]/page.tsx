@@ -21,25 +21,24 @@ function IssueWorkspace(){
   async function post(path:string,body?:unknown){setBusy(true);setError('');try{const r=await fetch(`${base}${path}`,{method:'POST',headers:body?{'Content-Type':'application/json'}:undefined,body:body?JSON.stringify(body):undefined});if(!r.ok){const result=await r.json();setError(result.detail||'Action failed')}await refresh()}catch{setError('Request failed')}finally{setBusy(false)}}
   async function send(e:React.FormEvent){e.preventDefault();await post('/messages',{content:answer});setAnswer('')}
   function approval(p:Proposal,decision:'approved'|'rejected'){return {decision,repository:p.repository,source_prefix:p.source_prefix,base_commit:p.base_commit,patch_hash:p.patch_hash}}
-  return <main><div className="card">
-    <h1>{issue?.title||'Issue'}</h1><p>Status: {issue?.status||'Loading'}</p><p>Classification: {issue?.classification||'Pending'}</p>
-    {issue&&<section><h2>Ownership and resolution</h2><p>Requester: {issue.created_by} · Owner: {issue.assignee_id||'Unassigned'}</p>
+  return <main className="issue-page"><div>
+    <p className="eyebrow">Issue workspace</p><div className="workspace-header"><div><h1>{issue?.title||'Loading issue…'}</h1><div className="button-row"><span className="status-pill">{issue?.status?.replaceAll('_',' ')||'Loading'}</span><span className="status-pill">{issue?.classification?.replaceAll('_',' ')||'Awaiting classification'}</span></div></div><a href="#conversation" className="button">Jump to conversation</a></div>
+    {issue&&<section className="panel"><div className="section-heading"><h2>Ownership and resolution</h2><span className="status-pill">{issue.assignee_id?'Assigned':'Unassigned'}</span></div><p>Requester: {issue.created_by} · Owner: {issue.assignee_id||'Unassigned'}</p>
       {(role==='admin'||role==='product_manager')&&<button disabled={busy} onClick={()=>{const assignee_id=prompt('Assign to an organisation member ID');if(assignee_id)post('/assign',{assignee_id})}}>Assign owner</button>}
-      {viewer===issue.created_by&&issue.status!=='resolution_verified'&&<button disabled={busy} onClick={()=>post('/confirm-resolution')}>Confirm delivered resolution</button>}
+      {viewer===issue.created_by&&issue.status!=='resolution_verified'&&issue.engineering_proposals.some(p=>p.deployed_at)&&<button disabled={busy} onClick={()=>post('/confirm-resolution')}>Confirm delivered resolution</button>}
       {(viewer===issue.created_by||role==='admin')&&<button disabled={busy} onClick={()=>{const reason=prompt('Why is this issue unresolved?');if(reason)post('/reopen',{reason})}}>Reopen unresolved issue</button>}
       {issue.confirmed_by&&<p>Verified by requester: {issue.confirmed_by}</p>}</section>}
-    {issue?.root_cause&&<section><h2>Investigated root cause</h2><p>{issue.root_cause}</p></section>}
-    <h2>Conversation</h2>{issue?.messages.map(m=><p key={m.id}><strong>{m.role}:</strong> {m.content}</p>)}
-    <form onSubmit={send}><input value={answer} onChange={e=>setAnswer(e.target.value)} placeholder="Add information" required/><button disabled={busy}>Send</button></form>
+    {issue?.root_cause&&<section className="panel"><p className="eyebrow">Investigation finding</p><h2>Root cause</h2><p>{issue.root_cause}</p></section>}
+    <div className="split-layout"><div className="workspace-main panel" id="conversation"><div className="section-heading"><h2>Conversation</h2><span className="status-pill">{issue?.messages.length||0} messages</span></div>{issue?.messages.length?issue.messages.map(m=><div className="message" key={m.id}><strong>{m.role}</strong><p>{m.content}</p></div>):<p className="muted">The conversation will appear here.</p>}
+    <form onSubmit={send}><label htmlFor="message-answer">Add information or answer a question</label><textarea id="message-answer" value={answer} onChange={e=>setAnswer(e.target.value)} placeholder="Write a reply…" required rows={3}/><button type="submit" disabled={busy||!answer.trim()}>Send reply</button></form>
     {error&&<p role="alert">{error}</p>}
-    <h2>Classification history</h2>{issue?.classification_history.map(c=><p key={c.id}>{c.category} ({Math.round(c.confidence*100)}%): {c.justification}</p>)}
-    <h2>Workflow runs</h2>{issue?.runs.map(r=><p key={r.id}>{r.status} {r.error||''} {(r.status==='blocked'||r.status==='failed')&&<button disabled={busy} onClick={()=>post(`/runs/${r.id}/retry`)}>Retry</button>}</p>)}
-    <h2>Evidence</h2>{issue?.evidence.map(e=><details key={e.id}><summary>{e.source_type}: {e.source_ref} ({e.collected_at})</summary><pre style={{whiteSpace:'pre-wrap'}}>{JSON.stringify(e.content,null,2)}</pre><small>Execution {e.execution_id}</small></details>)}
-    <h2>Hypothesis history</h2>{issue?.hypotheses.map(h=><p key={h.id}>{h.status}: {h.description} [{h.evidence_ids.join(', ')}]</p>)}
+    <section><h2>Classification history</h2>{issue?.classification_history.length?issue.classification_history.map(c=><p key={c.id}><span className="status-pill">{c.category.replaceAll('_',' ')}</span> {Math.round(c.confidence*100)}% · {c.justification}</p>):<p className="muted">No classification recorded yet.</p>}</section>
+    <section><h2>Workflow runs</h2>{issue?.runs.length?issue.runs.map(r=><div className="list-row" key={r.id}><div><span className="status-pill">{r.status}</span> {r.error||''}</div>{(r.status==='blocked'||r.status==='failed')&&<button disabled={busy} onClick={()=>post(`/runs/${r.id}/retry`)}>Retry</button>}</div>):<p className="muted">No run recorded yet.</p>}</section></div>
+    <aside className="workspace-side"><section className="panel" id="evidence"><div className="section-heading"><h2>Evidence</h2><span className="status-pill">{issue?.evidence.length||0} sources</span></div>{issue?.evidence.length?issue.evidence.map(e=><details key={e.id}><summary>{e.source_type.replaceAll('_',' ')} · {e.source_ref}</summary><small>{new Date(e.collected_at).toLocaleString()} · Execution {e.execution_id}</small><pre>{JSON.stringify(e.content,null,2)}</pre></details>):<p className="muted">Evidence gathered by the agent will appear here.</p>}<h3>Hypotheses</h3>{issue?.hypotheses.length?issue.hypotheses.map(h=><p key={h.id}><span className="status-pill">{h.status}</span> {h.description}</p>):<p className="muted">None recorded.</p>}</section></aside></div>
     {issue&&(issue.classification==='new_feature'||issue.classification==='enhancement'||issue.prd_versions.length>0)&&<ProductWorkspace issue={issue} org={org} busy={busy} post={post}/>}
-    <h2>Engineering proposals</h2>
+    <section className="panel" id="review"><div className="section-heading"><h2>Engineering review</h2><span className="status-pill">{issue?.engineering_proposals.length||0} proposals</span></div>
     {issue?.classification==='bug'&&issue.root_cause&&<button disabled={busy} onClick={()=>post('/engineering/proposals')}>Generate proposed fix</button>}
-    {issue?.engineering_proposals.map(p=><article className="card" key={p.id}>
+    {issue?.engineering_proposals.map(p=><article className="review-card" key={p.id}>
       <h3>{p.summary}</h3><p>Status: {p.status} · Attempt {p.attempt_number}</p><p>{p.rationale}</p>
       <p>Repository: {p.repository}<br/>Source path: {p.source_prefix ? `${p.source_prefix}/${p.patch.path}` : p.patch.path}<br/>Base commit: <code>{p.base_commit}</code><br/>Patch SHA-256: <code>{p.patch_hash}</code><br/>Trusted test: {p.target_test}</p>
       <p>Evidence IDs: {p.evidence_ids.join(', ')}</p>
@@ -55,9 +54,9 @@ function IssueWorkspace(){
       {p.pr_url&&<p><a href={p.pr_url} target="_blank" rel="noreferrer">Open pull request</a> · GitHub: {p.pr_state||'Awaiting sync'} <button disabled={busy} onClick={()=>post(`/engineering/proposals/${p.id}/sync-pr`)}>Sync status</button></p>}
       {p.pr_state==='merged'&&!p.deployed_at&&role==='admin'&&<button disabled={busy} onClick={()=>{const reference=prompt('Deployment reference (release or change ID)');if(reference)post(`/engineering/proposals/${p.id}/deployed`,{reference})}}>Record deployment</button>}
       {p.deployed_at&&<p>Deployed: {p.deployed_at} · {p.deployment_reference}</p>}
-    </article>)}
-    <h2>Follow-ups</h2>{issue?.followups.filter(f=>f.status!=='completed').map(f=><p key={f.id}>{f.kind.replaceAll('_',' ')} · {f.status} · next due {f.due_at} · reminders {f.attempt_count}</p>)}
-    <h2>Agent activity</h2>{activity.map((item,index)=><p key={index}>{item}</p>)}
+    </article>)}</section>
+    <section className="panel"><h2>Follow-ups</h2>{issue?.followups.filter(f=>f.status!=='completed').length?issue.followups.filter(f=>f.status!=='completed').map(f=><p key={f.id}>{f.kind.replaceAll('_',' ')} · {f.status} · next due {new Date(f.due_at).toLocaleString()} · reminders {f.attempt_count}</p>):<p className="muted">No open follow-ups.</p>}</section>
+    <section className="panel" aria-live="polite"><h2>Live agent activity</h2>{activity.length?activity.map((item,index)=><p key={index} className="message">{item}</p>):<p className="muted">New workflow events will appear here automatically.</p>}</section>
   </div></main>;
 }
 export default function Page(){return <Suspense fallback={<main>Loading issue…</main>}><IssueWorkspace/></Suspense>}
