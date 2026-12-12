@@ -172,3 +172,25 @@ def test_publication_requires_second_approval_and_is_idempotent(monkeypatch):
     assert engineering_tasks.publish_patch.run(proposal_id).endswith("/1")
     assert engineering_tasks.publish_patch.run(proposal_id).endswith("/1")
     assert calls == [proposal_id]
+
+
+def test_duplicate_queued_jobs_do_not_rerun_runner_or_publisher(monkeypatch):
+    sessions, proposal_id = setup_proposal(monkeypatch)
+    with sessions.begin() as db:
+        proposal = db.get(EngineeringProposal, proposal_id)
+        engineering.record_approval(db, proposal, "reviewer", "modify", "approved")
+        proposal.status = "testing"
+    class ForbiddenClient:
+        def __init__(self, **kwargs):
+            raise AssertionError("Duplicate task called the runner")
+    monkeypatch.setattr(engineering_tasks.httpx, "Client", ForbiddenClient)
+    assert engineering_tasks.execute_patch.run(proposal_id) is None
+    with sessions.begin() as db:
+        proposal = db.get(EngineeringProposal, proposal_id)
+        proposal.status = "publishing"
+        proposal.runner_result = {"status": "passed"}
+    monkeypatch.setattr(engineering_tasks, "publish_exact_patch",
+                        lambda proposal: (_ for _ in ()).throw(AssertionError("Duplicate task published")))
+    assert engineering_tasks.publish_patch.run(proposal_id) is None
+    with sessions() as db:
+        assert db.get(EngineeringProposal, proposal_id).status == "publishing"

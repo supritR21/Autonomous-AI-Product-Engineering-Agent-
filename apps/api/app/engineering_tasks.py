@@ -5,6 +5,7 @@ import re
 from urllib.parse import quote
 
 import httpx
+from sqlalchemy import select
 
 from .database import SessionLocal
 from .engineering import approval_is_current, digest
@@ -21,12 +22,13 @@ def audit(db, proposal: EngineeringProposal, action: str, outcome: str, details:
 @celery_app.task(max_retries=0)
 def execute_patch(proposal_id: str):
     with SessionLocal.begin() as db:
-        proposal = db.get(EngineeringProposal, proposal_id)
+        proposal = db.scalar(select(EngineeringProposal).where(
+            EngineeringProposal.id == proposal_id).with_for_update())
         if proposal is None:
             raise ValueError("Unknown engineering proposal")
-        if proposal.status in {"ready_to_publish", "publish_approved", "published"}:
+        if proposal.status in {"testing", "ready_to_publish", "publish_approved", "published"}:
             return
-        if proposal.status not in {"modification_approved", "testing"} or not approval_is_current(db, proposal, "modify"):
+        if proposal.status != "modification_approved" or not approval_is_current(db, proposal, "modify"):
             raise ValueError("Current modification approval is required")
         proposal.status = "testing"
         payload = {"repository": proposal.repository, "base_commit": proposal.base_commit,
@@ -145,12 +147,15 @@ def publish_exact_patch(proposal: EngineeringProposal) -> tuple[str, str]:
 @celery_app.task(max_retries=0)
 def publish_patch(proposal_id: str):
     with SessionLocal.begin() as db:
-        proposal = db.get(EngineeringProposal, proposal_id)
+        proposal = db.scalar(select(EngineeringProposal).where(
+            EngineeringProposal.id == proposal_id).with_for_update())
         if proposal is None:
             raise ValueError("Unknown engineering proposal")
         if proposal.status == "published":
             return proposal.pr_url
-        if proposal.status not in {"publish_approved", "publishing", "publish_failed"} or not approval_is_current(db, proposal, "publish"):
+        if proposal.status == "publishing":
+            return None
+        if proposal.status not in {"publish_approved", "publish_failed"} or not approval_is_current(db, proposal, "publish"):
             raise ValueError("Current publication approval is required")
         if not proposal.runner_result or proposal.runner_result.get("status") != "passed":
             raise ValueError("Passing sandbox result is required")
