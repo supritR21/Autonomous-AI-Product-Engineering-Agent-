@@ -69,6 +69,7 @@ try {
     if (-not $ready) { throw 'API health did not become ready (see ignored log)' }
     Invoke-Compose -Arguments @('exec', '-T', 'api', 'python', '-m', 'app.smoke_investigation')
     Invoke-Compose -Arguments @('exec', '-T', 'api', 'python', '-m', 'app.smoke_runner')
+    Invoke-Compose -Arguments @('exec', '-T', 'api', 'python', '-m', 'app.smoke_stack')
     Invoke-Compose -Arguments @('exec', '-T', 'api', 'python', '-c',
         "import urllib.request; [urllib.request.urlopen(url, timeout=5) for url in ['http://web:3000/', 'http://collectops-api:8001/health', 'http://collectops-web:3001/', 'http://sandbox-runner:8080/health']]")
     Invoke-Compose -Arguments @('exec', '-T', 'api', 'alembic', 'current')
