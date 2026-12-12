@@ -45,6 +45,12 @@ services:
       JWT_AUDIENCE: ${JWT_AUDIENCE:-resolveai-api}
     depends_on:
       postgres: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/ready', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 6
     ports: ["127.0.0.1:8000:8000"]
   worker:
     build: ./apps/api
@@ -79,6 +85,8 @@ services:
     depends_on:
       redis: {condition: service_healthy}
       postgres: {condition: service_healthy}
+      api: {condition: service_healthy}
+      sandbox-runner: {condition: service_healthy}
   celery-beat:
     build: ./apps/api
     command: ["celery", "-A", "app.worker.celery_app", "beat", "--loglevel=info", "--schedule=/tmp/celerybeat-schedule"]
@@ -90,6 +98,7 @@ services:
     depends_on:
       redis: {condition: service_healthy}
       postgres: {condition: service_healthy}
+      api: {condition: service_healthy}
   web:
     build: ./apps/web
     environment:
@@ -101,6 +110,13 @@ services:
       API_INTERNAL_URL: http://api:8000
     depends_on:
       postgres: {condition: service_healthy}
+      api: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 6
     ports: ["127.0.0.1:3000:3000"]
   collectops-api:
     build: ./sandbox-app/backend
@@ -109,12 +125,25 @@ services:
       COLLECTOPS_INTERNAL_TOKEN: ${COLLECTOPS_INTERNAL_TOKEN:?set COLLECTOPS_INTERNAL_TOKEN}
     depends_on:
       postgres: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/ready', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 6
     ports: ["127.0.0.1:8001:8001"]
   collectops-web:
     build: ./sandbox-app/frontend
     environment:
       COLLECTOPS_API_URL: http://collectops-api:8001
-    depends_on: [collectops-api]
+    depends_on:
+      collectops-api: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3001/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 6
     ports: ["127.0.0.1:3001:3001"]
   sandbox-runner:
     build: ./services/sandbox-runner
@@ -130,6 +159,12 @@ services:
     mem_limit: 256m
     cpus: 0.5
     tmpfs: ["/tmp:rw,noexec,nosuid,size=32m"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      start_period: 10s
+      retries: 6
 networks:
   runner_internal:
     internal: true

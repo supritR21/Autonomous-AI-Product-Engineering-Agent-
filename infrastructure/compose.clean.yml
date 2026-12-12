@@ -1,0 +1,10 @@
+# Used only by scripts/verify-clean-install.ps1 to avoid local port collisions.
+services:
+  api:
+    ports: !reset []
+  web:
+    ports: !reset []
+  collectops-api:
+    ports: !reset []
+  collectops-web:
+    ports: !reset []
