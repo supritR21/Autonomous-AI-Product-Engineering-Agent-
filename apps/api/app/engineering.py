@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from .models import AuditEvent, EngineeringProposal, Evidence, Issue, PatchApproval
+from .observability import record_model_call, started
 from .tool_gateway import repo_config, source_root
 
 
@@ -102,11 +103,18 @@ def generate_solution(issue: Issue, evidence: list[Evidence], source: str, feedb
               "required": ["summary", "rationale", "evidence_ids", "target_test", "old", "new"]}
     client = boto3.client("bedrock-runtime", region_name=region,
                           config=Config(connect_timeout=10, read_timeout=150, retries={"max_attempts": 2}))
-    response = client.converse(modelId=model, system=[{"text": PROMPT}],
-        messages=[{"role": "user", "content": [{"text": json.dumps(context, default=str)}]}],
-        inferenceConfig={"maxTokens": 1800},
-        outputConfig={"textFormat": {"type": "json_schema", "structure": {"jsonSchema": {
-            "schema": json.dumps(schema), "name": "collectops_solution", "description": "Grounded patch proposal"}}}})
+    began = started()
+    metadata = {"organisation_id": issue.organisation_id, "issue_id": issue.id}
+    try:
+        response = client.converse(modelId=model, system=[{"text": PROMPT}],
+            messages=[{"role": "user", "content": [{"text": json.dumps(context, default=str)}]}],
+            inferenceConfig={"maxTokens": 1800},
+            outputConfig={"textFormat": {"type": "json_schema", "structure": {"jsonSchema": {
+                "schema": json.dumps(schema), "name": "collectops_solution", "description": "Grounded patch proposal"}}}})
+    except Exception as exc:
+        record_model_call(metadata, "solution", "bedrock", model, began, error=exc)
+        raise
+    record_model_call(metadata, "solution", "bedrock", model, began, response=response)
     return Solution.model_validate_json("".join(block.get("text", "") for block in response["output"]["message"]["content"]))
 
 

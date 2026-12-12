@@ -11,6 +11,7 @@ from sqlalchemy import select
 
 from .database import SessionLocal
 from .models import ActivityEvent, Evidence, Hypothesis, Issue
+from .observability import record_model_call, started
 from .tool_gateway import REGISTRY, execute_tool
 
 
@@ -78,11 +79,17 @@ def plan_step(state: InvestigationState) -> InvestigationStep:
     }
     client = boto3.client("bedrock-runtime", region_name=region,
                           config=Config(connect_timeout=10, read_timeout=150, retries={"max_attempts": 2}))
-    response = client.converse(modelId=model, system=[{"text": INSTRUCTIONS}],
-        messages=[{"role": "user", "content": [{"text": json.dumps(context, default=str)}]}],
-        inferenceConfig={"maxTokens": 1200},
-        outputConfig={"textFormat": {"type": "json_schema", "structure": {"jsonSchema": {
-            "schema": json.dumps(schema), "name": "investigation_step", "description": "Next evidence-grounded investigation action"}}}})
+    began = started()
+    try:
+        response = client.converse(modelId=model, system=[{"text": INSTRUCTIONS}],
+            messages=[{"role": "user", "content": [{"text": json.dumps(context, default=str)}]}],
+            inferenceConfig={"maxTokens": 1200},
+            outputConfig={"textFormat": {"type": "json_schema", "structure": {"jsonSchema": {
+                "schema": json.dumps(schema), "name": "investigation_step", "description": "Next evidence-grounded investigation action"}}}})
+    except Exception as exc:
+        record_model_call(state, "investigation", "bedrock", model, began, error=exc)
+        raise
+    record_model_call(state, "investigation", "bedrock", model, began, response=response)
     return InvestigationStep.model_validate_json("".join(block.get("text", "") for block in response["output"]["message"]["content"]))
 
 

@@ -8,7 +8,7 @@ import httpx
 
 from .database import SessionLocal
 from .engineering import approval_is_current, digest
-from .models import AuditEvent, EngineeringProposal
+from .models import AuditEvent, EngineeringProposal, Issue
 from .worker import celery_app
 
 
@@ -173,5 +173,10 @@ def publish_patch(proposal_id: str):
         proposal.status = "published"
         proposal.branch = branch
         proposal.pr_url = url
+        proposal.pr_number = int(url.rstrip("/").rsplit("/", 1)[-1])
+        proposal.pr_state = "open"
+        issue = db.get(Issue, proposal.issue_id)
+        if issue and issue.status not in {"resolution_verified", "deployed"}:
+            issue.status = "pr_open"
         audit(db, proposal, "engineering:publish", "published", {"branch": branch, "pr_url": url})
     return url

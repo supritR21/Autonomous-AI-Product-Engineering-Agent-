@@ -10,6 +10,8 @@ from app import tool_gateway
 
 
 def test_gateway_permissions_allowlist_and_evidence(monkeypatch):
+    monkeypatch.setenv("GITHUB_REPOSITORY", "")
+    monkeypatch.setenv("GITHUB_TOKEN", "")
     engine = create_engine("sqlite://")
     Base.metadata.create_all(engine)
     sessions = sessionmaker(bind=engine)

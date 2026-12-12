@@ -17,6 +17,7 @@ from .database import SessionLocal
 from .knowledge import add_knowledge, search_knowledge
 from .models import (ActivityEvent, AuditEvent, EngineeringTicket, Issue, Message, PRDApproval,
                      PRDVersion, RequirementConflict, StakeholderRequirement)
+from .observability import record_model_call, started
 
 
 def digest(value) -> str:
@@ -101,17 +102,24 @@ Never silently choose a side. Never claim an unverified AI conclusion is policy.
 """
 
 
-def bedrock_json(prompt: str, context: dict, schema: dict, name: str, max_tokens: int = 3000) -> dict:
+def bedrock_json(prompt: str, context: dict, schema: dict, name: str, max_tokens: int = 3000,
+                 metadata: dict | None = None) -> dict:
     model, region = os.getenv("BEDROCK_MODEL_ID"), os.getenv("AWS_REGION")
     if not model or not region:
         raise RuntimeError("BEDROCK_MODEL_ID and AWS_REGION are required for product work")
     client = boto3.client("bedrock-runtime", region_name=region,
                           config=Config(connect_timeout=10, read_timeout=150, retries={"max_attempts": 2}))
-    response = client.converse(modelId=model, system=[{"text": prompt}],
-        messages=[{"role": "user", "content": [{"text": json.dumps(context, default=str)}]}],
-        inferenceConfig={"maxTokens": max_tokens},
-        outputConfig={"textFormat": {"type": "json_schema", "structure": {"jsonSchema": {
-            "schema": json.dumps(schema), "name": name, "description": "Structured product decision"}}}})
+    began = started()
+    try:
+        response = client.converse(modelId=model, system=[{"text": prompt}],
+            messages=[{"role": "user", "content": [{"text": json.dumps(context, default=str)}]}],
+            inferenceConfig={"maxTokens": max_tokens},
+            outputConfig={"textFormat": {"type": "json_schema", "structure": {"jsonSchema": {
+                "schema": json.dumps(schema), "name": name, "description": "Structured product decision"}}}})
+    except Exception as exc:
+        record_model_call(metadata or {}, name, "bedrock", model, began, error=exc)
+        raise
+    record_model_call(metadata or {}, name, "bedrock", model, began, response=response)
     return json.loads("".join(block.get("text", "") for block in response["output"]["message"]["content"]))
 
 
@@ -198,7 +206,8 @@ def product_decision(issue: Issue, requirements: list[StakeholderRequirement],
                                 "chosen_ids": c.decision_requirement_ids} for c in conflicts if c.status == "resolved"],
         "prd_schema": PRDContent.model_json_schema()}
     schema = ProductDecision.model_json_schema()
-    return ProductDecision.model_validate(bedrock_json(PRODUCT_PROMPT, context, schema, "product_decision"))
+    return ProductDecision.model_validate(bedrock_json(PRODUCT_PROMPT, context, schema, "product_decision",
+        metadata={"organisation_id": issue.organisation_id, "issue_id": issue.id}))
 
 
 def record_conflicts(db, issue: Issue, suggestions: list[ConflictSuggestion],
@@ -317,7 +326,8 @@ def suggest_tickets(version: PRDVersion) -> TicketBatch:
     prompt = "Create actionable engineering tickets from the approved PRD. Each ticket must cite source stakeholder requirement IDs, include acceptance criteria and dependencies. Do not invent approved scope."
     context = {"prd": version.content, "source_requirement_ids": version.requirement_ids}
     return TicketBatch.model_validate(bedrock_json(prompt, context, TicketBatch.model_json_schema(),
-                                                    "engineering_tickets", max_tokens=2400))
+        "engineering_tickets", max_tokens=2400,
+        metadata={"organisation_id": version.organisation_id, "issue_id": version.issue_id}))
 
 
 def create_tickets(db, version: PRDVersion) -> list[EngineeringTicket]:

@@ -15,4 +15,9 @@ def broker_url() -> str:
 
 
 celery_app = Celery("resolveai", broker=broker_url())
-celery_app.conf.imports = ("app.workflow_tasks", "app.engineering_tasks")
+celery_app.conf.imports = ("app.workflow_tasks", "app.engineering_tasks", "app.followups",
+                           "app.evaluations")
+celery_app.conf.beat_schedule = {
+    "scan-due-followups": {"task": "app.followups.scheduled_followups", "schedule": 900.0},
+    "reconcile-github-pull-requests": {"task": "app.followups.synchronize_pull_requests", "schedule": 900.0},
+}

@@ -8,6 +8,8 @@ from langgraph.types import interrupt
 from openai import OpenAI
 from pydantic import BaseModel, Field
 
+from .observability import record_model_call, started
+
 
 class Decision(BaseModel):
     category: Literal["bug", "new_feature", "enhancement", "configuration_or_operational", "duplicate"]
@@ -56,12 +58,19 @@ def decide(state: AgentState) -> Decision:
     model = os.getenv("OPENAI_FAST_MODEL")
     if not os.getenv("OPENAI_API_KEY") or not model:
         raise RuntimeError("OPENAI_API_KEY and OPENAI_FAST_MODEL are required for agent execution")
-    response = OpenAI(timeout=30, max_retries=1).responses.parse(
-        model=model,
-        instructions=SYSTEM_PROMPT,
-        input=[{"role": "user", "content": f"Conversation: {state.get('conversation', [])}\nRelated issues: {state.get('related_issues', [])}"}],
-        text_format=Decision,
-    )
+    began = started()
+    try:
+        response = OpenAI(timeout=30, max_retries=1).responses.parse(
+            model=model, instructions=SYSTEM_PROMPT,
+            input=[{"role": "user", "content": f"Conversation: {state.get('conversation', [])}\nRelated issues: {state.get('related_issues', [])}"}],
+            text_format=Decision)
+    except Exception as exc:
+        record_model_call(state, "classification", "openai", model, began, error=exc)
+        raise
+    usage = response.usage
+    record_model_call(state, "classification", "openai", model, began,
+        response={"usage": {"inputTokens": getattr(usage, "input_tokens", None),
+                            "outputTokens": getattr(usage, "output_tokens", None)}})
     if response.output_parsed is None:
         raise RuntimeError("Model returned no structured decision")
     return response.output_parsed
@@ -89,14 +98,19 @@ def decide_with_bedrock(state: AgentState) -> Decision:
     }
     client = boto3.client("bedrock-runtime", region_name=region,
                           config=Config(connect_timeout=10, read_timeout=150, retries={"max_attempts": 2}))
-    result = client.converse(
-        modelId=model,
-        system=[{"text": SYSTEM_PROMPT}],
-        messages=[{"role": "user", "content": [{"text": f"Conversation: {json.dumps(state.get('conversation', []))}\nRelated issues: {json.dumps(state.get('related_issues', []))}"}]}],
-        inferenceConfig={"maxTokens": 800},
-        outputConfig={"textFormat": {"type": "json_schema", "structure": {"jsonSchema": {
-            "schema": json.dumps(schema), "name": "issue_classification", "description": "Grounded issue triage decision"}}}},
-    )
+    began = started()
+    try:
+        result = client.converse(
+            modelId=model, system=[{"text": SYSTEM_PROMPT}],
+            messages=[{"role": "user", "content": [{"text": f"Conversation: {json.dumps(state.get('conversation', []))}\nRelated issues: {json.dumps(state.get('related_issues', []))}"}]}],
+            inferenceConfig={"maxTokens": 800},
+            outputConfig={"textFormat": {"type": "json_schema", "structure": {"jsonSchema": {
+                "schema": json.dumps(schema), "name": "issue_classification", "description": "Grounded issue triage decision"}}}},
+        )
+    except Exception as exc:
+        record_model_call(state, "classification", "bedrock", model, began, error=exc)
+        raise
+    record_model_call(state, "classification", "bedrock", model, began, response=result)
     content = result["output"]["message"]["content"]
     text = "".join(block.get("text", "") for block in content)
     return Decision.model_validate_json(text)

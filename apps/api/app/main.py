@@ -1,9 +1,11 @@
 import asyncio
 import json
+import logging
 from datetime import datetime, timezone
+from time import monotonic
 from uuid import uuid4
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
@@ -13,11 +15,15 @@ from sqlalchemy.orm import Session
 
 from .database import SessionLocal, get_db
 from .models import (ActivityEvent, AuditEvent, Classification, EngineeringProposal, EngineeringTicket, Evidence,
-                     Hypothesis, Issue, KnowledgeRecord, Membership, Message, Organisation,
-                     PRDApproval, PRDVersion, RequirementConflict, StakeholderRequirement, WorkflowRun)
+                     EvaluationResult, EvaluationRun, FollowUp, Hypothesis, Issue, KnowledgeRecord,
+                     Membership, Message, ModelCall, Organisation, PRDApproval, PRDVersion,
+                     RequirementConflict, StakeholderRequirement, ToolExecution, WorkflowRun)
 from .engineering import create_proposal, record_approval
 from .engineering_tasks import execute_patch, publish_patch
+from .evaluations import run_evaluations
 from .knowledge import add_knowledge, search_knowledge
+from .lifecycle import assign_issue, confirm_resolution, mark_deployed, reopen_issue, update_ticket
+from .followups import sync_proposal_pr
 from .product import (PRDContent, approve_prd, create_tickets, make_prd_version,
                       sync_message_requirements)
 from .security import ROLES, current_user, require_membership
@@ -27,6 +33,26 @@ from .workflow_tasks import execute_run
 
 app = FastAPI(title="ResolveAI API")
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:3000"], allow_methods=["GET", "POST"], allow_headers=["Authorization", "Content-Type"])
+request_logger = logging.getLogger("resolveai.requests")
+
+
+@app.middleware("http")
+async def log_request(request: Request, call_next):
+    began = monotonic()
+    request_id = str(uuid4())
+    try:
+        response = await call_next(request)
+    except Exception as exc:
+        request_logger.error(json.dumps({"event": "http_request", "request_id": request_id,
+            "method": request.method, "path": request.url.path, "status": 500,
+            "error_type": type(exc).__name__,
+            "duration_ms": round((monotonic() - began) * 1000)}))
+        raise
+    request_logger.info(json.dumps({"event": "http_request", "request_id": request_id,
+        "method": request.method, "path": request.url.path, "status": response.status_code,
+        "duration_ms": round((monotonic() - began) * 1000)}))
+    response.headers["X-Request-ID"] = request_id
+    return response
 
 
 class IssueIn(BaseModel):
@@ -72,6 +98,28 @@ class KnowledgeIn(BaseModel):
     valid_to: datetime | None = None
 
 
+class AssignIn(BaseModel):
+    assignee_id: str = Field(min_length=1, max_length=120)
+
+
+class TicketUpdateIn(BaseModel):
+    status: str
+    assignee_id: str | None = None
+    blocked_reason: str | None = None
+
+
+class DeploymentIn(BaseModel):
+    reference: str = Field(min_length=3, max_length=500)
+
+
+class ReopenIn(BaseModel):
+    reason: str = Field(min_length=3, max_length=5000)
+
+
+class EvaluationIn(BaseModel):
+    live_models: bool = False
+
+
 def issue_for_user(org_id: int, issue_id: str, user_id: str, db: Session) -> Issue:
     require_membership(org_id, ROLES, user_id, db)
     issue = db.scalar(select(Issue).where(Issue.id == issue_id, Issue.organisation_id == org_id))
@@ -97,9 +145,13 @@ def issue_detail(db: Session, issue: Issue) -> dict:
                            .order_by(PRDApproval.created_at, PRDApproval.id)).all()
     tickets = db.scalars(select(EngineeringTicket).where(EngineeringTicket.issue_id == issue.id)
                          .order_by(EngineeringTicket.created_at, EngineeringTicket.id)).all()
+    followups = db.scalars(select(FollowUp).where(FollowUp.issue_id == issue.id)
+                           .order_by(FollowUp.created_at.desc())).all()
     return {"id": issue.id, "organisation_id": issue.organisation_id, "title": issue.title,
             "description": issue.description, "status": issue.status, "classification": issue.classification,
-            "root_cause": issue.root_cause,
+            "root_cause": issue.root_cause, "created_by": issue.created_by,
+            "assignee_id": issue.assignee_id, "confirmed_by": issue.confirmed_by,
+            "confirmed_at": issue.confirmed_at.isoformat() if issue.confirmed_at else None,
             "messages": [{"id": m.id, "role": m.role, "content": m.content, "created_at": m.created_at.isoformat()} for m in messages],
             "classification_history": [{"id": c.id, "category": c.category, "confidence": c.confidence,
                                         "justification": c.justification, "evidence_message_ids": c.evidence_ids} for c in history],
@@ -115,7 +167,10 @@ def issue_detail(db: Session, issue: Issue) -> dict:
                 "target_test": p.target_test, "summary": p.summary, "rationale": p.rationale,
                 "status": p.status, "attempt_number": p.attempt_number, "patch": p.patch,
                 "diff": p.diff, "runner_result": p.runner_result, "branch": p.branch,
-                "pr_url": p.pr_url, "error": p.error} for p in proposals],
+                "pr_url": p.pr_url, "pr_state": p.pr_state,
+                "merged_at": p.merged_at.isoformat() if p.merged_at else None,
+                "deployed_at": p.deployed_at.isoformat() if p.deployed_at else None,
+                "deployment_reference": p.deployment_reference, "error": p.error} for p in proposals],
             "requirements": [{"id": r.id, "stakeholder_id": r.stakeholder_id, "content": r.content,
                 "source_message_id": r.source_message_id, "supersedes_id": r.supersedes_id} for r in requirements],
             "conflicts": [{"id": c.id, "requirement_ids": c.requirement_ids,
@@ -130,7 +185,11 @@ def issue_detail(db: Session, issue: Issue) -> dict:
             "tickets": [{"id": t.id, "prd_version_id": t.prd_version_id, "title": t.title,
                 "description": t.description, "acceptance_criteria": t.acceptance_criteria,
                 "dependencies": t.dependencies, "requirement_ids": t.requirement_ids,
-                "status": t.status} for t in tickets]}
+                "status": t.status, "assignee_id": t.assignee_id,
+                "blocked_reason": t.blocked_reason} for t in tickets],
+            "followups": [{"id": f.id, "kind": f.kind, "recipient_id": f.recipient_id,
+                "status": f.status, "attempt_count": f.attempt_count,
+                "due_at": f.due_at.isoformat()} for f in followups]}
 
 
 def enqueue_or_block(run_id: str, issue_id: str, resume: dict | None = None):
@@ -202,6 +261,49 @@ def get_issue(org_id: int, issue_id: str, user_id: str = Depends(current_user), 
     return issue_detail(db, issue)
 
 
+@app.post("/api/v1/organisations/{org_id}/issues/{issue_id}/assign")
+def assign_issue_owner(org_id: int, issue_id: str, body: AssignIn,
+                       user_id: str = Depends(current_user), db: Session = Depends(get_db)):
+    require_membership(org_id, {"product_manager", "admin"}, user_id, db)
+    issue = issue_for_user(org_id, issue_id, user_id, db)
+    try:
+        assign_issue(db, issue, user_id, body.assignee_id)
+        db.commit()
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(422, str(exc)) from exc
+    return {"id": issue.id, "assignee_id": issue.assignee_id}
+
+
+@app.post("/api/v1/organisations/{org_id}/issues/{issue_id}/confirm-resolution")
+def confirm_issue_resolution(org_id: int, issue_id: str,
+                             user_id: str = Depends(current_user), db: Session = Depends(get_db)):
+    issue = issue_for_user(org_id, issue_id, user_id, db)
+    try:
+        confirm_resolution(db, issue, user_id)
+        db.commit()
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(409, str(exc)) from exc
+    return {"id": issue.id, "status": issue.status}
+
+
+@app.post("/api/v1/organisations/{org_id}/issues/{issue_id}/reopen")
+def reopen_issue_request(org_id: int, issue_id: str, body: ReopenIn,
+                         user_id: str = Depends(current_user), db: Session = Depends(get_db)):
+    membership = require_membership(org_id, ROLES, user_id, db)
+    issue = issue_for_user(org_id, issue_id, user_id, db)
+    if issue.created_by != user_id and membership.role != "admin":
+        raise HTTPException(403, "Only the requester or admin can reopen an issue")
+    try:
+        reopen_issue(db, issue, user_id, body.reason)
+        db.commit()
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(409, str(exc)) from exc
+    return {"id": issue.id, "status": issue.status}
+
+
 @app.post("/api/v1/organisations/{org_id}/issues/{issue_id}/messages", status_code=201)
 def add_message(org_id: int, issue_id: str, body: MessageIn,
                 user_id: str = Depends(current_user), db: Session = Depends(get_db)):
@@ -262,6 +364,39 @@ def engineering_for_user(org_id: int, issue_id: str, proposal_id: str, user_id: 
     if proposal is None:
         raise HTTPException(404, "Engineering proposal not found")
     return proposal
+
+
+@app.post("/api/v1/organisations/{org_id}/issues/{issue_id}/engineering/proposals/{proposal_id}/sync-pr")
+def sync_pull_request(org_id: int, issue_id: str, proposal_id: str,
+                      user_id: str = Depends(current_user), db: Session = Depends(get_db)):
+    proposal = engineering_for_user(org_id, issue_id, proposal_id, user_id, db)
+    try:
+        state = sync_proposal_pr(db, proposal)
+        db.commit()
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(409, str(exc)) from exc
+    except Exception as exc:
+        db.rollback()
+        raise HTTPException(503, f"GitHub status unavailable: {type(exc).__name__}") from exc
+    return {"id": proposal.id, "pr_state": state}
+
+
+@app.post("/api/v1/organisations/{org_id}/issues/{issue_id}/engineering/proposals/{proposal_id}/deployed")
+def record_deployment(org_id: int, issue_id: str, proposal_id: str, body: DeploymentIn,
+                      user_id: str = Depends(current_user), db: Session = Depends(get_db)):
+    require_membership(org_id, {"admin"}, user_id, db)
+    proposal = db.scalar(select(EngineeringProposal).where(EngineeringProposal.id == proposal_id,
+        EngineeringProposal.issue_id == issue_id, EngineeringProposal.organisation_id == org_id))
+    if proposal is None:
+        raise HTTPException(404, "Engineering proposal not found")
+    try:
+        mark_deployed(db, proposal, user_id, body.reference)
+        db.commit()
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(409, str(exc)) from exc
+    return {"id": proposal.id, "deployed_at": proposal.deployed_at}
 
 
 @app.post("/api/v1/organisations/{org_id}/issues/{issue_id}/engineering/proposals", status_code=201)
@@ -509,7 +644,100 @@ def ticket_board(org_id: int, user_id: str = Depends(current_user), db: Session 
     return [{"id": t.id, "issue_id": t.issue_id, "title": t.title,
              "description": t.description, "status": t.status,
              "acceptance_criteria": t.acceptance_criteria, "dependencies": t.dependencies,
-             "requirement_ids": t.requirement_ids, "prd_version_id": t.prd_version_id} for t in tickets]
+             "requirement_ids": t.requirement_ids, "prd_version_id": t.prd_version_id,
+             "assignee_id": t.assignee_id, "blocked_reason": t.blocked_reason} for t in tickets]
+
+
+@app.post("/api/v1/organisations/{org_id}/tickets/{ticket_id}/update")
+def change_ticket(org_id: int, ticket_id: str, body: TicketUpdateIn,
+                  user_id: str = Depends(current_user), db: Session = Depends(get_db)):
+    require_membership(org_id, {"engineer", "product_manager", "admin"}, user_id, db)
+    ticket = db.scalar(select(EngineeringTicket).where(EngineeringTicket.id == ticket_id,
+        EngineeringTicket.organisation_id == org_id))
+    if ticket is None:
+        raise HTTPException(404, "Ticket not found")
+    try:
+        update_ticket(db, ticket, user_id, body.status, body.assignee_id, body.blocked_reason)
+        db.commit()
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(409, str(exc)) from exc
+    return {"id": ticket.id, "status": ticket.status, "assignee_id": ticket.assignee_id}
+
+
+@app.get("/api/v1/organisations/{org_id}/followups")
+def followup_board(org_id: int, user_id: str = Depends(current_user), db: Session = Depends(get_db)):
+    require_membership(org_id, ROLES, user_id, db)
+    rows = db.scalars(select(FollowUp).where(FollowUp.organisation_id == org_id)
+                      .order_by(FollowUp.due_at.desc()).limit(100)).all()
+    return [{"id": f.id, "issue_id": f.issue_id, "kind": f.kind,
+             "recipient_id": f.recipient_id, "status": f.status,
+             "attempt_count": f.attempt_count, "due_at": f.due_at.isoformat(),
+             "last_sent_at": f.last_sent_at.isoformat() if f.last_sent_at else None} for f in rows]
+
+
+@app.get("/api/v1/organisations/{org_id}/audit")
+def audit_log(org_id: int, user_id: str = Depends(current_user), db: Session = Depends(get_db)):
+    require_membership(org_id, {"admin"}, user_id, db)
+    rows = db.scalars(select(AuditEvent).where(AuditEvent.organisation_id == org_id)
+                      .order_by(AuditEvent.created_at.desc(), AuditEvent.id.desc()).limit(100)).all()
+    return [{"id": a.id, "issue_id": a.issue_id, "actor_id": a.actor_id,
+             "action": a.action, "outcome": a.outcome, "details": a.details,
+             "created_at": a.created_at.isoformat()} for a in rows]
+
+
+@app.get("/api/v1/organisations/{org_id}/metrics")
+def operational_metrics(org_id: int, user_id: str = Depends(current_user), db: Session = Depends(get_db)):
+    require_membership(org_id, {"product_manager", "admin"}, user_id, db)
+    issue_ids = db.scalars(select(Issue.id).where(Issue.organisation_id == org_id)).all()
+    runs = db.scalars(select(WorkflowRun).where(WorkflowRun.issue_id.in_(issue_ids))).all() if issue_ids else []
+    tools = db.scalars(select(ToolExecution).where(ToolExecution.organisation_id == org_id)).all()
+    calls = db.scalars(select(ModelCall).where(ModelCall.organisation_id == org_id)).all()
+    durations = [int((r.finished_at - r.started_at).total_seconds() * 1000) for r in runs
+                 if r.finished_at and r.started_at]
+    return {"workflow_runs": len(runs), "workflow_failures": sum(r.status in {"failed", "blocked"} for r in runs),
+        "workflow_latency_ms_avg": round(sum(durations) / len(durations)) if durations else None,
+        "tool_executions": len(tools), "tool_failures": sum(t.status != "success" for t in tools),
+        "tool_latency_ms_avg": round(sum(t.duration_ms for t in tools) / len(tools)) if tools else None,
+        "model_calls": len(calls), "model_failures": sum(c.status != "success" for c in calls),
+        "input_tokens": sum(c.input_tokens or 0 for c in calls),
+        "output_tokens": sum(c.output_tokens or 0 for c in calls),
+        "estimated_cost_usd": round(sum(c.estimated_cost_usd or 0 for c in calls), 6)
+            if any(c.estimated_cost_usd is not None for c in calls) else None}
+
+
+@app.post("/api/v1/organisations/{org_id}/evaluations/run", status_code=202)
+def start_evaluation(org_id: int, body: EvaluationIn,
+                     user_id: str = Depends(current_user), db: Session = Depends(get_db)):
+    require_membership(org_id, {"admin"}, user_id, db)
+    run = EvaluationRun(id=str(uuid4()), organisation_id=org_id, requested_by=user_id,
+        status="pending", case_count=0, passed_count=0, failed_count=0, blocked_count=0)
+    db.add(run)
+    db.commit()
+    try:
+        run_evaluations.delay(run.id, body.live_models)
+    except Exception as exc:
+        run.status = "blocked"
+        run.error = f"Queue unavailable: {type(exc).__name__}"
+        db.commit()
+        raise HTTPException(503, "Evaluation queue unavailable") from exc
+    return {"id": run.id, "status": run.status}
+
+
+@app.get("/api/v1/organisations/{org_id}/evaluations/results")
+def evaluation_results(org_id: int, user_id: str = Depends(current_user), db: Session = Depends(get_db)):
+    require_membership(org_id, {"product_manager", "admin"}, user_id, db)
+    runs = db.scalars(select(EvaluationRun).where(EvaluationRun.organisation_id == org_id)
+                      .order_by(EvaluationRun.started_at.desc(), EvaluationRun.id.desc()).limit(20)).all()
+    return [{"id": run.id, "status": run.status, "requested_by": run.requested_by,
+        "case_count": run.case_count, "passed_count": run.passed_count,
+        "failed_count": run.failed_count, "blocked_count": run.blocked_count,
+        "started_at": run.started_at.isoformat() if run.started_at else None,
+        "finished_at": run.finished_at.isoformat() if run.finished_at else None,
+        "results": [{"case_id": item.case_id, "category": item.category,
+            "status": item.status, "actual": item.actual, "reason": item.reason,
+            "duration_ms": item.duration_ms} for item in db.scalars(select(EvaluationResult).where(
+                EvaluationResult.run_id == run.id).order_by(EvaluationResult.case_id))]} for run in runs]
 
 
 @app.get("/api/v1/organisations/{org_id}/knowledge")
