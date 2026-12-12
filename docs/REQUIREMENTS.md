@@ -13,5 +13,5 @@ Source: user supplied ResolveAI blueprint. The original assignment PDF was not p
 | Code approval and execution | `apps/api/app/engineering.py`, `engineering_tasks.py`, `services/sandbox-runner` | 5 runner tests; live patch smoke | Runner verified, GitHub PR pending |
 | PRD, conflicts, tickets and knowledge | `apps/api/app/product.py`, `app/knowledge.py`, `apps/web` | 29 API tests; local migration at head; live model and Neon pending | Phase 5 locally verified, external integration pending |
 | Ownership follow-ups | `apps/api` | Phase 6 evaluation | Pending phase 6 |
-| Real GitHub PR | `apps/api/app/engineering_tasks.py` | GitHub integration pending repository verification | Publisher implemented; live PR unverified |
+| Real GitHub PR | `apps/api/app/engineering_tasks.py` | CollectOps baseline verified on remote; application token lacks write access | Publisher implemented; live PR unverified |
 | Deployment and evaluation | `docs`, `evaluations` | Smoke and evaluation runs | Pending phase 6–7 |
