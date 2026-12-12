@@ -1,10 +1,33 @@
 # ResolveAI
 
-ResolveAI is an autonomous product and engineering platform under phased development. CollectOps is the sample collection application that supplies real records, APIs, and deliberately faulty calculations for investigation.
+ResolveAI is a product and engineering agent platform. CollectOps is the sample collection application with real records, APIs, and deliberately faulty calculations for investigation.
 
 The original assignment PDF was not included with the request. The user supplied blueprint is summarized in `docs/REQUIREMENTS.md`.
 
-## Phase 1 setup
+## Run locally
+
+On Windows with Docker Desktop's Linux engine and Python 3, run from this repository:
+
+```powershell
+.\scripts\start-local.ps1
+.\scripts\test-local.ps1
+```
+
+Open `http://localhost:3000/signup` for ResolveAI and `http://localhost:3001` for CollectOps. The script creates an ignored `.runtime/local.env` with random persistent local credentials. It does not use or overwrite your existing `.env`. Grant your signed-up user an admin membership with `docker compose -p resolveai_local --env-file .runtime/local.env exec api python -m app.grant_membership you@example.com admin`. Stop with `.\scripts\stop-local.ps1`.
+
+For full instructions and self deployment guidance, see [Deployment](docs/DEPLOYMENT.md). The local API suite has 38 passing tests; the last recorded evaluation has 31 passes, 0 failures and 8 blocked cases. Live Bedrock and remote infrastructure remain unverified. See [Limitations](docs/LIMITATIONS.md).
+
+## Project documents
+
+- [Architecture](docs/ARCHITECTURE.md)
+- [Requirements and traceability](docs/REQUIREMENTS.md)
+- [Security review](docs/SECURITY.md)
+- [Evaluation](docs/EVALUATION.md)
+- [Demo guide](docs/DEMO_GUIDE.md)
+- [Decision log](docs/DECISION_LOG.md)
+- [Limitations](docs/LIMITATIONS.md)
+
+## Manual Compose setup
 
 Copy `.env.example` to `.env` and replace the example passwords and secrets. Start Docker Desktop, then run `docker compose up --build`. The platform UI is on port 3000, its API on 8000, CollectOps UI on 3001, and its API on 8001. PostgreSQL and Redis are available only on the Compose network.
 

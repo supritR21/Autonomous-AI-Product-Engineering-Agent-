@@ -1,18 +1,22 @@
 # Requirements and traceability
 
-Source: user supplied ResolveAI blueprint. The original assignment PDF was not provided, so this table covers only requirements in that blueprint. Status is updated as implementation is verified.
+Source: the user supplied development blueprint. The original assignment PDF was not supplied, so its exact mandatory scenarios cannot be checked. “Verified” means the named local check passed; it does not imply a live model decision or production deployment.
 
-| Requirement | Module | Verification | Status |
+| Requirement | Implementation | Relevant check | Status and limitation |
 | --- | --- | --- | --- |
-| Functional CollectOps APIs with data | `sandbox-app/backend` | Compose startup; API 200 responses | Verified in Docker |
-| Reproducible collection and reporting bugs | `sandbox-app/backend/app/services.py` | Three trusted regression failures | Verified locally |
-| Fictional 7 PM calling policy | `sandbox-app/business-rules` | Boundary test | Verified locally |
-| Platform authentication and organisation RBAC | `apps/web`, `apps/api` | `scripts/smoke-auth.py` | Verified in Docker |
-| Persistent issue triage graph | `apps/api/app/agent.py`, `app/workflow_tasks.py` | Docker tests; `scripts/smoke-issue.py` | Partial: live Bedrock request blocked by TLS failure |
-| Read-only investigation and evidence | `apps/api/app/investigation.py`, `app/tool_gateway.py` | 9 Docker tests; live fixture smoke trace | Partial: live model and remote GitHub unverified |
-| Code approval and execution | `apps/api/app/engineering.py`, `engineering_tasks.py`, `services/sandbox-runner` | 5 runner tests; live patch smoke | Runner verified, GitHub PR pending |
-| PRD, conflicts, tickets and knowledge | `apps/api/app/product.py`, `app/knowledge.py`, `apps/web` | 29 API tests; local migration at head; live model and Neon pending | Phase 5 locally verified, external integration pending |
-| Ownership and scheduled follow-ups | `apps/api/app/lifecycle.py`, `app/followups.py`, Celery Beat, `apps/web` | Local lifecycle and scheduler tests | Implemented and locally verified |
-| Real GitHub PR | `apps/api/app/engineering_tasks.py` | CollectOps baseline verified on remote; application token lacks write access | Publisher implemented; live PR unverified |
-| Evaluation and observability | `apps/api/app/evaluations.py`, `app/observability.py`, `apps/api/evaluations`, `apps/web` | 39 recorded cases: 31 passed, 0 failed, 8 blocked | Phase 6 measured locally; live integrations pending |
-| Deployment | Phase 7 | Remote smoke and release evidence | Pending phase 7 |
+| Working CollectOps application with seeded records | `sandbox-app/backend`, `sandbox-app/frontend` | Clean Compose install; health probes | Verified locally. Its three seeded bugs are intentional. |
+| Explicit business rules and independent regression expectations | `sandbox-app/business-rules`, `sandbox-app/trusted-tests` | `app.smoke_runner`; runner tests | Verified. Trusted tests fail on the original buggy source as designed. |
+| Authentication and organisation access control | `apps/web`, `apps/api/app/security.py` | `app.smoke_stack`; API tests | Verified with signup, membership, denial and cross-organisation access checks. |
+| Durable classification and clarification workflow | `apps/api/app/agent.py`, `workflow_tasks.py` | API tests; workflow smoke | Persistence verified locally; live Bedrock decisions blocked by TLS failure. |
+| Read-only bounded investigation with cited evidence | `investigation.py`, `tool_gateway.py` | `app.smoke_investigation`; API tests | Verified against local APIs, database, logs, policy and source. A live model trace remains blocked. |
+| Separate patch and publication approval | `engineering.py`, `engineering_tasks.py` | `tests/test_engineering.py` | Verified locally; approvals bind the exact repository, base commit and patch hash. |
+| Restricted test execution and regression comparison | `services/sandbox-runner`, trusted tests | `app.smoke_runner`; runner tests | Verified locally, including the seeded collection total defect. |
+| Draft PR publishing with retry protection | `engineering_tasks.py` | Publisher unit tests and duplicate-job test | Code verified locally. A real draft PR has not been created with the application token. |
+| Requirements, conflicts, PRD versions and tickets | `product.py`, product UI | `tests/test_product.py` | Verified with deterministic tests. Live model drafting remains blocked. |
+| Verified organisation knowledge retrieval | `knowledge.py`, pgvector migration | `tests/test_knowledge.py`; local migration | Verified on local PostgreSQL. External Neon migration remains unverified. |
+| Ownership, blockers, reminders, escalation | `lifecycle.py`, `followups.py`, Celery Beat | API tests | Verified locally; reminders appear in the application board. |
+| Separate PR, merge, deployment and requester confirmation states | `lifecycle.py`, `followups.py` | Lifecycle tests | Verified locally; real delivery records and external deployment do not exist. |
+| Scoped logs, audit and usage metrics | `observability.py`, admin UI | API tests; clean install | Verified locally. Cost stays unknown until rates are configured. |
+| Evaluation cases outside runtime prompts | `apps/api/evaluations/cases.json`, `evaluations.py` | Stored 39-case run | 31 passed, 0 failed, 8 blocked; see `EVALUATION.md`. |
+| Reproducible local install and checks | `docker-compose.yml`, `scripts/*local.ps1`, `verify-clean-install.ps1` | Three isolated clean installs | Verified with migrations, signup, organisation isolation, fixture, runner and readiness. |
+| Deployable release guidance | `DEPLOYMENT.md`, `SECURITY.md`, `DEMO_GUIDE.md` | Documentation review | Prepared. External deployment is the user's next step and has not been verified. |

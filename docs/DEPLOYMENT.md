@@ -1,0 +1,35 @@
+# Run locally and deploy
+
+## Local Windows setup
+
+Install Docker Desktop with its Linux engine, Python 3 and PowerShell. From the repository root, use ports 3000, 3001, 8000 and 8001. `start-local.ps1` creates `.runtime/local.env` once with random local passwords and service tokens, builds the images, migrates and seeds databases, and waits for health checks. It does not overwrite an existing local env file.
+
+```powershell
+cd E:\NewTopics\aap_ae
+.\scripts\start-local.ps1
+.\scripts\test-local.ps1
+```
+
+Open `http://localhost:3000/signup` for ResolveAI and `http://localhost:3001` for CollectOps. After signing up, grant your account an admin membership:
+
+```powershell
+docker compose -p resolveai_local --env-file .runtime/local.env exec api python -m app.grant_membership you@example.com admin
+```
+
+Stop without deleting data using `.\scripts\stop-local.ps1`. To inspect a failure, run `docker compose -p resolveai_local --env-file .runtime/local.env ps` and `docker compose -p resolveai_local --env-file .runtime/local.env logs --tail=100 api worker web`. The startup log is `.runtime/local-start.log`. The local environment and logs are ignored by Git.
+
+For a separate disposable install check, use `.\scripts\verify-clean-install.ps1`. It builds an isolated Compose project, checks migrations, signup, organisation isolation, fixture reads, runner behavior and readiness, then removes its containers and volumes. It does not remove the `resolveai_local` data volume.
+
+## Optional live integrations
+
+Edit the ignored `.runtime/local.env`, then restart the stack. For Bedrock, set `MODEL_PROVIDER=bedrock`, `AWS_REGION=ap-southeast-2`, `BEDROCK_MODEL_ID` and `AWS_BEARER_TOKEN_BEDROCK`. For draft PR publication, set `GITHUB_REPOSITORY=supritR21/CollectOps`, `GITHUB_SOURCE_PREFIX=backend`, and a fine-grained `GITHUB_TOKEN` with Contents and Pull requests write access for that repository. Do not paste tokens into chat or commit them. A real model request and draft PR have not yet been verified in this environment. The existing `.env` with Neon and Upstash is separate from the generated local environment.
+
+## Self deployment plan
+
+The simplest first deployment is a Linux VM running the Compose services behind a TLS reverse proxy. Install Docker Engine and the Compose plugin; clone both source repositories at reviewed commits. Put production secrets in a host-managed env file outside the repository. Use a managed PostgreSQL server with pgvector and separate application, authentication, CollectOps and read-only credentials. Use a TLS Redis broker. Run migrations before routing traffic and confirm the platform and CollectOps migration heads. Start the API, worker, Beat, web, CollectOps services and runner; verify `/ready` on both APIs and `/api/health` on both web apps. Keep the runner private. Back up PostgreSQL, keep a rollback image and database backup, and watch worker, Beat, API and runner logs during the first live scenario.
+
+The supplied Compose file is configured for localhost ports and includes local PostgreSQL and Redis. Treat it as a development baseline. For a VM, create a deployment override for managed services, host bindings, TLS edge and persistent storage; review all environment variables in `.env.example`. In particular, set `BETTER_AUTH_URL` and `JWT_ISSUER` to the public web origin, `JWKS_URL` to a worker/API reachable JWKS endpoint, `API_INTERNAL_URL` to the private API origin, and `COLLECTOPS_API_URL` to the private sample API origin. Verify JWT issuance and membership after changing origins. Keep database and Redis ports private. Do not expose the runner or internal CollectOps endpoints publicly. Use a separate isolated runner host for production execution of untrusted patches.
+
+If deploying the Next.js frontend on Vercel, set its project root to `apps/web`, configure its authentication database and secret, and provide a reachable private or protected API URL for its server-side proxy. This requires adapting the current Compose-only `API_INTERNAL_URL` and validating the Better Auth/JWKS origin settings; the repository has not been exercised on Vercel. The CollectOps frontend can be deployed similarly with its API URL. Consult [Vercel monorepo setup](https://vercel.com/docs/monorepos) and [environment variables](https://vercel.com/docs/environment-variables). Docker Compose override behavior is documented in the [Compose merge reference](https://docs.docker.com/reference/compose-file/merge/).
+
+After deployment, run the local smoke commands against the chosen environment, create a test user, verify organisation denial, issue persistence, fixture investigation and runner behavior. Test Bedrock, Neon, Redis and GitHub separately before claiming an end-to-end scenario. A merge is not a deployment record, and an admin deployment record is not requester confirmation. No external deployment was performed for this project handoff.

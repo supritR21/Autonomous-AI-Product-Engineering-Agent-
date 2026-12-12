@@ -59,3 +59,11 @@
 - Local `0008_reliability` migration, 37 API tests and the Next.js build pass. Secret-safe connectivity checks of the updated `.env` report PostgreSQL and Redis connection failures, a GitHub read success and a Bedrock SSL failure from the worker container. Remote integrations remain unverified.
 - Host TCP sockets reach Neon and Upstash, but that does not prove application protocol or credentials; Bedrock HTTPS fails from the host as well. Keep external scenario acceptance blocked until those connections work, and do not advance to Phase 7 under the repository phase gate.
 - The refreshed Neon `DATABASE_URL` used the generic PostgreSQL scheme. Normalize only its driver prefix to `postgresql+psycopg://` in the ignored `.env`; a repeat worker check still reports a database `OperationalError`, so the remaining failure is not resolved by the scheme change.
+
+## 2026-12-13 — Phase 7 local release review
+
+- The user will deploy externally, so complete and verify a local release package with a self deployment guide. Do not claim external acceptance.
+- Add readiness and health probes and an isolated clean-install script. Three clean installations passed; the final run checked migrations, authentication and organisation isolation, fixture access, runner behavior and service health.
+- Generate a separate ignored local env with random credentials so local testing does not overwrite or depend on the user's Neon, Upstash, Bedrock or GitHub settings.
+- Prevent duplicate queued engineering jobs from rerunning the runner or publisher by locking the proposal row and returning when an equivalent job is active. The rebuilt API suite passes 38 tests.
+- Record the eight blocked evaluation cases and external connectivity gaps explicitly. Keep the commit history focused on meaningful changes rather than a target count.
