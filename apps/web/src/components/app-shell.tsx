@@ -4,7 +4,7 @@ import Link from 'next/link';
 import {usePathname, useSearchParams} from 'next/navigation';
 import {useEffect, useState} from 'react';
 
-const primary=[['Overview','/dashboard'],['Requests','/issues'],['New request','/issues/new'],['Follow-ups','/followups']];
+const primary=[['Overview','/dashboard'],['Requests','/issues'],['New request','/issues/new'],['Approvals','/approvals'],['Follow-ups','/followups']];
 const work=[['Tickets','/tickets'],['Knowledge','/knowledge'],['Evaluations','/evaluations']];
 
 export default function AppShell({children}:{children:React.ReactNode}){

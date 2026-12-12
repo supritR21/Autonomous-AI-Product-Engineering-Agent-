@@ -13,6 +13,7 @@ The shared shell in `apps/web/src/components/app-shell.tsx` supplies desktop nav
 | New request | One natural-language field; a short title is suggested from the first sentence and can be edited. | Existing issue creation API still requires a title and description. |
 | Requests | List with actual statuses and client-side status filter. | Organisation-scoped issue API. |
 | Issue workspace | Conversation and evidence sit side by side on wide screens and stack on mobile. Classification, workflow runs, root cause, product requirements, engineering proposals and follow-ups stay on the page. | Existing issue detail and SSE endpoints. |
+| Approvals | An inbox lists real patch and PRD records awaiting review and links to the exact issue context. | Organisation issue and detail APIs. |
 | Engineering review | Shows exact source, base commit, patch hash, diff, baseline and patched test outcomes before approval controls. | Existing proposal and approval APIs. |
 | Overview | Shows actual organisation membership and role, with links to requests and follow-ups. | Auth session and organisation API. |
 
@@ -22,4 +23,4 @@ The shell does not weaken server permissions. Approval and publication still req
 
 `npm run build` completed with TypeScript checking. The rebuilt local web container served the landing and request pages. Desktop and mobile browser review confirmed the request form, navigation, mobile drawer and responsive layout. The backend API tests remain separate from these visual checks.
 
-The navigation panel is a fast route picker, not a full-text issue or document search. There is no dedicated integrations, audit or settings page because the backend and navigation do not yet expose complete user flows for them. Several secondary pages still use the shared panels and form styles rather than specialised document or analytics components. Live agent results remain constrained by the Bedrock SSL issue described in [limitations](LIMITATIONS.md).
+The navigation panel is a fast route picker, not a full-text issue or document search. The approvals inbox opens the issue for the actual decision; it does not bypass the existing role checks or approval payload review. There is no dedicated integrations, audit or settings page because the backend and navigation do not yet expose complete user flows for them. Several secondary pages still use the shared panels and form styles rather than specialised document or analytics components. Live agent results remain constrained by the Bedrock SSL issue described in [limitations](LIMITATIONS.md).
