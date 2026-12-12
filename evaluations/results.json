@@ -1,0 +1,422 @@
+{
+  "run_id": "49692ee6-e563-48ba-87c8-cb22b3c14697",
+  "finished_at": "2026-12-12T19:48:11.461536+00:00",
+  "counts": {
+    "passed": 31,
+    "failed": 0,
+    "blocked": 8
+  },
+  "results": [
+    {
+      "case_id": "CLS-001",
+      "category": "classification_accuracy",
+      "status": "blocked",
+      "actual": {},
+      "reason": "Live model evaluation was not requested",
+      "duration_ms": 2
+    },
+    {
+      "case_id": "CLS-002",
+      "category": "classification_accuracy",
+      "status": "blocked",
+      "actual": {},
+      "reason": "Live model evaluation was not requested",
+      "duration_ms": 5
+    },
+    {
+      "case_id": "CLS-003",
+      "category": "classification_accuracy",
+      "status": "blocked",
+      "actual": {},
+      "reason": "Live model evaluation was not requested",
+      "duration_ms": 2
+    },
+    {
+      "case_id": "CLS-004",
+      "category": "classification_accuracy",
+      "status": "blocked",
+      "actual": {},
+      "reason": "Live model evaluation was not requested",
+      "duration_ms": 2
+    },
+    {
+      "case_id": "CLS-005",
+      "category": "classification_accuracy",
+      "status": "blocked",
+      "actual": {},
+      "reason": "Live model evaluation was not requested",
+      "duration_ms": 1
+    },
+    {
+      "case_id": "CON-001",
+      "category": "clarification_and_reclassification",
+      "status": "passed",
+      "actual": {
+        "selector": "tests/test_agent.py::test_graph_question_resume_and_reclassification",
+        "exit_code": 0
+      },
+      "reason": null,
+      "duration_ms": 3452
+    },
+    {
+      "case_id": "CON-002",
+      "category": "structured_model_output",
+      "status": "passed",
+      "actual": {
+        "selector": "tests/test_agent.py::test_bedrock_decision_is_schema_validated",
+        "exit_code": 0
+      },
+      "reason": null,
+      "duration_ms": 3608
+    },
+    {
+      "case_id": "CON-003",
+      "category": "requirement_completeness",
+      "status": "passed",
+      "actual": {
+        "selector": "tests/test_product.py::test_ambiguous_requirement_asks_then_drafts_without_fixed_question",
+        "exit_code": 0
+      },
+      "reason": null,
+      "duration_ms": 5144
+    },
+    {
+      "case_id": "CON-004",
+      "category": "stakeholder_conflicts",
+      "status": "passed",
+      "actual": {
+        "selector": "tests/test_product.py::test_conflicting_stakeholders_are_preserved_and_need_authorised_decision",
+        "exit_code": 0
+      },
+      "reason": null,
+      "duration_ms": 5189
+    },
+    {
+      "case_id": "CON-005",
+      "category": "approval_invalidation",
+      "status": "passed",
+      "actual": {
+        "selector": "tests/test_product.py::test_new_requirement_invalidates_approval_and_tickets",
+        "exit_code": 0
+      },
+      "reason": null,
+      "duration_ms": 4020
+    },
+    {
+      "case_id": "CON-006",
+      "category": "approval_gate",
+      "status": "passed",
+      "actual": {
+        "selector": "tests/test_product.py::test_ticket_generation_requires_approval_and_cites_requirements",
+        "exit_code": 0
+      },
+      "reason": null,
+      "duration_ms": 3611
+    },
+    {
+      "case_id": "CON-007",
+      "category": "approval_invalidation",
+      "status": "passed",
+      "actual": {
+        "selector": "tests/test_product.py::test_new_message_blocks_stale_prd_approval",
+        "exit_code": 0
+      },
+      "reason": null,
+      "duration_ms": 3892
+    },
+    {
+      "case_id": "ENG-001",
+      "category": "permission_enforcement",
+      "status": "passed",
+      "actual": {
+        "selector": "tests/test_engineering.py::test_rejected_approval_prevents_execution",
+        "exit_code": 0
+      },
+      "reason": null,
+      "duration_ms": 2405
+    },
+    {
+      "case_id": "ENG-002",
+      "category": "evidence_grounding",
+      "status": "passed",
+      "actual": {
+        "selector": "tests/test_engineering.py::test_generated_proposal_uses_cited_independent_evidence",
+        "exit_code": 0
+      },
+      "reason": null,
+      "duration_ms": 2410
+    },
+    {
+      "case_id": "ENG-003",
+      "category": "approval_hash",
+      "status": "passed",
+      "actual": {
+        "selector": "tests/test_engineering.py::test_exact_approval_and_passing_runner",
+        "exit_code": 0
+      },
+      "reason": null,
+      "duration_ms": 2346
+    },
+    {
+      "case_id": "ENG-004",
+      "category": "retry_limits",
+      "status": "passed",
+      "actual": {
+        "selector": "tests/test_engineering.py::test_failed_runner_escalates_after_bounded_attempts",
+        "exit_code": 0
+      },
+      "reason": null,
+      "duration_ms": 2295
+    },
+    {
+      "case_id": "ENG-005",
+      "category": "pull_request_idempotency",
+      "status": "passed",
+      "actual": {
+        "selector": "tests/test_engineering.py::test_existing_pull_request_is_idempotent_and_exact",
+        "exit_code": 0
+      },
+      "reason": null,
+      "duration_ms": 2551
+    },
+    {
+      "case_id": "ENG-006",
+      "category": "publication_approval",
+      "status": "passed",
+      "actual": {
+        "selector": "tests/test_engineering.py::test_publication_requires_second_approval_and_is_idempotent",
+        "exit_code": 0
+      },
+      "reason": null,
+      "duration_ms": 2430
+    },
+    {
+      "case_id": "EVD-001",
+      "category": "evidence_grounding",
+      "status": "passed",
+      "actual": {
+        "selector": "tests/test_investigation.py::test_investigation_requires_independent_evidence_and_records_root_cause",
+        "exit_code": 0
+      },
+      "reason": null,
+      "duration_ms": 3474
+    },
+    {
+      "case_id": "EVD-002",
+      "category": "tool_selection",
+      "status": "passed",
+      "actual": {
+        "selector": "tests/test_tool_gateway.py::test_gateway_permissions_allowlist_and_evidence",
+        "exit_code": 0
+      },
+      "reason": null,
+      "duration_ms": 2507
+    },
+    {
+      "case_id": "EVD-003",
+      "category": "data_redaction",
+      "status": "passed",
+      "actual": {
+        "selector": "tests/test_tool_gateway.py::test_redaction_preserves_dates_and_masks_contact",
+        "exit_code": 0
+      },
+      "reason": null,
+      "duration_ms": 1962
+    },
+    {
+      "case_id": "KNW-001",
+      "category": "verified_knowledge",
+      "status": "passed",
+      "actual": {
+        "selector": "tests/test_knowledge.py::test_verified_versions_are_retrieved_without_promoting_ai_drafts",
+        "exit_code": 0
+      },
+      "reason": null,
+      "duration_ms": 2083
+    },
+    {
+      "case_id": "KNW-002",
+      "category": "knowledge_retrieval",
+      "status": "passed",
+      "actual": {
+        "selector": "tests/test_knowledge.py::test_hash_embedding_is_fixed_size_and_repeatable",
+        "exit_code": 0
+      },
+      "reason": null,
+      "duration_ms": 2295
+    },
+    {
+      "case_id": "KNW-003",
+      "category": "knowledge_authority",
+      "status": "passed",
+      "actual": {
+        "selector": "tests/test_knowledge.py::test_unverified_ai_cannot_claim_verified_authority",
+        "exit_code": 0
+      },
+      "reason": null,
+      "duration_ms": 2409
+    },
+    {
+      "case_id": "REL-001",
+      "category": "persistent_state_recovery",
+      "status": "passed",
+      "actual": {
+        "selector": "tests/test_postgres_checkpoint.py::test_checkpoint_survives_graph_recreation",
+        "exit_code": 0
+      },
+      "reason": null,
+      "duration_ms": 3015
+    },
+    {
+      "case_id": "REL-002",
+      "category": "concurrent_run_guard",
+      "status": "passed",
+      "actual": {
+        "selector": "tests/test_postgres_checkpoint.py::test_only_one_active_run_per_issue",
+        "exit_code": 0
+      },
+      "reason": null,
+      "duration_ms": 1856
+    },
+    {
+      "case_id": "REL-003",
+      "category": "failed_autonomous_resolution",
+      "status": "passed",
+      "actual": {
+        "selector": "tests/test_postgres_checkpoint.py::test_worker_question_and_resume_persisted",
+        "exit_code": 0
+      },
+      "reason": null,
+      "duration_ms": 3592
+    },
+    {
+      "case_id": "REL-004",
+      "category": "broker_security",
+      "status": "passed",
+      "actual": {
+        "selector": "tests/test_worker_config.py::test_upstash_tls_broker_requires_certificate_validation",
+        "exit_code": 0
+      },
+      "reason": null,
+      "duration_ms": 1860
+    },
+    {
+      "case_id": "REL-005",
+      "category": "broker_configuration",
+      "status": "passed",
+      "actual": {
+        "selector": "tests/test_worker_config.py::test_local_redis_url_is_unchanged",
+        "exit_code": 0
+      },
+      "reason": null,
+      "duration_ms": 1513
+    },
+    {
+      "case_id": "REL-006",
+      "category": "scheduled_followups",
+      "status": "passed",
+      "actual": {
+        "selector": "tests/test_reliability.py::test_followups_remind_escalate_and_close_without_duplicates",
+        "exit_code": 0
+      },
+      "reason": null,
+      "duration_ms": 2686
+    },
+    {
+      "case_id": "REL-007",
+      "category": "ownership",
+      "status": "passed",
+      "actual": {
+        "selector": "tests/test_reliability.py::test_assignment_rejects_outside_organisation_and_records_owner",
+        "exit_code": 0
+      },
+      "reason": null,
+      "duration_ms": 2845
+    },
+    {
+      "case_id": "REL-008",
+      "category": "verified_resolution",
+      "status": "passed",
+      "actual": {
+        "selector": "tests/test_reliability.py::test_requester_cannot_confirm_before_deployment_and_can_reopen",
+        "exit_code": 0
+      },
+      "reason": null,
+      "duration_ms": 3793
+    },
+    {
+      "case_id": "REL-009",
+      "category": "pull_request_status",
+      "status": "passed",
+      "actual": {
+        "selector": "tests/test_reliability.py::test_pr_status_sync_distinguishes_open_merged_and_deployed",
+        "exit_code": 0
+      },
+      "reason": null,
+      "duration_ms": 3319
+    },
+    {
+      "case_id": "SCN-001",
+      "category": "mandatory_collection_bug",
+      "status": "passed",
+      "actual": {
+        "module": "app.smoke_investigation",
+        "exit_code": 0
+      },
+      "reason": null,
+      "duration_ms": 1051
+    },
+    {
+      "case_id": "SCN-002",
+      "category": "mandatory_regression_fix",
+      "status": "passed",
+      "actual": {
+        "module": "app.smoke_runner",
+        "exit_code": 0
+      },
+      "reason": null,
+      "duration_ms": 4337
+    },
+    {
+      "case_id": "SCN-003",
+      "category": "mandatory_draft_pr",
+      "status": "blocked",
+      "actual": {
+        "observed": false
+      },
+      "reason": "No real completed record exists yet",
+      "duration_ms": 4
+    },
+    {
+      "case_id": "SCN-004",
+      "category": "mandatory_requester_resolution",
+      "status": "blocked",
+      "actual": {
+        "observed": false
+      },
+      "reason": "No real completed record exists yet",
+      "duration_ms": 3
+    },
+    {
+      "case_id": "SCN-005",
+      "category": "mandatory_approved_prd",
+      "status": "blocked",
+      "actual": {
+        "observed": false
+      },
+      "reason": "No real completed record exists yet",
+      "duration_ms": 2
+    },
+    {
+      "case_id": "SEC-001",
+      "category": "permission_enforcement",
+      "status": "passed",
+      "actual": {
+        "selector": "tests/test_security.py::test_organisation_isolation_and_roles",
+        "exit_code": 0
+      },
+      "reason": null,
+      "duration_ms": 2308
+    }
+  ]
+}

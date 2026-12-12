@@ -1,6 +1,6 @@
 # Requirements and traceability
 
-Source: the user supplied development blueprint. The original assignment PDF was not supplied, so its exact mandatory scenarios cannot be checked. “Verified” means the named local check passed; it does not imply a live model decision or production deployment.
+Sources: the user supplied development blueprint and later submission brief. The brief identifies five mandatory demonstration scenarios; the original assignment PDF was not supplied. “Verified” means the named local check passed, not that a live model decision or production deployment was completed.
 
 | Requirement | Implementation | Relevant check | Status and limitation |
 | --- | --- | --- | --- |
@@ -18,5 +18,10 @@ Source: the user supplied development blueprint. The original assignment PDF was
 | Separate PR, merge, deployment and requester confirmation states | `lifecycle.py`, `followups.py` | Lifecycle tests | Verified locally; real delivery records and external deployment do not exist. |
 | Scoped logs, audit and usage metrics | `observability.py`, admin UI | API tests; clean install | Verified locally. Cost stays unknown until rates are configured. |
 | Evaluation cases outside runtime prompts | `apps/api/evaluations/cases.json`, `evaluations.py` | Stored 39-case run | 31 passed, 0 failed, 8 blocked; see `EVALUATION.md`. |
+| Demo 1: incorrect collection dashboard numbers | CollectOps fixture; `investigation.py` | `SCN-001`, `app.smoke_investigation` | Fixture evidence verified; live model diagnosis blocked. |
+| Demo 2: ambiguous productivity requirement | `product.py`, PRD UI | `CON-003`, `test_product.py` | Clarification and draft logic verified by test; live model conversation blocked. |
+| Demo 3: intentional 7 PM restriction | CollectOps policy and `calling_allowed` | `CLS-004`, `test_calling_policy_boundary` | Policy boundary passes; live classification blocked. |
+| Demo 4: conflicting stakeholder requirements | `product.py`, requirement and conflict tables | `CON-004`, `CON-005`, `CON-007` | Preservation, decision gate and invalidation verified by tests. |
+| Demo 5: failed code change and escalation | `engineering_tasks.py`, runner | `ENG-004` | Bounded retry and escalation verified by test; no live failed publication. |
 | Reproducible local install and checks | `docker-compose.yml`, `scripts/*local.ps1`, `verify-clean-install.ps1` | Three isolated clean installs | Verified with migrations, signup, organisation isolation, fixture, runner and readiness. |
 | Deployable release guidance | `DEPLOYMENT.md`, `SECURITY.md`, `DEMO_GUIDE.md` | Documentation review | Prepared. External deployment is the user's next step and has not been verified. |

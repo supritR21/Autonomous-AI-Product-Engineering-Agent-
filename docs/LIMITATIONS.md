@@ -1,15 +1,35 @@
-# Current limitations
+# Known limitations and open work
 
-The original assignment PDF was not supplied. The pasted blueprint is the requirement source, and the five flows in `DEMO_GUIDE.md` are representative rather than a verified match to the PDF's exact mandatory scenarios.
+**What is verified:** the local Compose stack, three disposable clean installations, 38 API tests, fixture investigation, runner comparison, authentication and organisation isolation. The last [evaluation](EVALUATION.md) recorded **31 passed, 0 failed, 8 blocked**. Blocked cases are incomplete evidence, not successes.
 
-The local release passed three isolated clean Compose installations. The final one checked migrations, Better Auth signup, JWT and membership, admin and cross-organisation denial, CollectOps fixture reads, restricted runner behavior and all four health endpoints. The API suite passes 38 tests. The last stored evaluation contains 39 cases: 31 passed, 0 failed and 8 blocked. Five blocks require live model decisions; three require actual PR, approved PRD and requester-confirmed delivery records. These blocks cannot establish full end-to-end acceptance.
+## External integrations
 
-The Bedrock bearer key is supplied through ignored runtime configuration, but a live Converse call failed with TLS `UNEXPECTED_EOF_WHILE_READING`; a host HTTPS probe also failed. Model access and real decision quality remain unverified. The updated Neon and Upstash settings failed application protocol checks from the worker with PostgreSQL `OperationalError` and Redis `ConnectionError`; host TCP reachability alone did not establish authentication or usable service connections. Local PostgreSQL and Redis work for the tests.
+| Area | Observed result | Consequence | Next verification |
+| --- | --- | --- | --- |
+| AWS Bedrock | Live request fails with `SSLError` during TLS; no model response. | Live classification, questions and PRD quality cannot be assessed. | Resolve container or host TLS path, then run explicit live cases and inspect outputs. |
+| Neon PostgreSQL | Supplied pooled and derived direct URLs both fail with `OperationalError` from the API container, though TCP reaches the pooler host. | External database, checkpoint and migration behavior are unverified. | Diagnose SSL or service connection, then migrate and run smoke checks against Neon. |
+| Upstash Redis | Last remote worker probe returned `ConnectionError`. | External broker reliability is unverified. | Validate `rediss://` connection and certificate verification from the worker. |
+| GitHub publication | Repository read works; no app-created draft PR exists. | Contents and Pull requests write behavior is unverified. | Approve a passing proposal and publish a draft PR with the application token. |
+| Cloud deployment | No VM or Vercel release was performed. | DNS, TLS, backups, monitoring and rollback have not been exercised. | Follow [deployment](DEPLOYMENT.md) and record remote smoke evidence. |
 
-The CollectOps source baseline and a health-check commit were pushed to `supritR21/CollectOps`. The application publisher's configured GitHub token has not created a live draft PR. A prior token returned HTTP 403 on push, though the separate GitHub CLI keyring login could push. The publisher requires repository Contents and Pull requests write permission, an approved proposal, a passing runner result and a second publication approval. It does not merge or deploy.
+The local Compose stack uses its own PostgreSQL and Redis and remains runnable without those external services. No additional secret should be assumed to fix a TLS or database protocol failure without evidence. The Neon password was pasted into chat and should be rotated before deployment.
 
-CollectOps intentionally starts with three known defects: its dashboard includes pending payments, its daily report uses a UTC boundary and its productivity count includes failed calls. Trusted regressions are expected to fail on the original source. The fictional 7 PM calling rule is a sample business policy, not a general legal rule.
+## Product and evaluation boundaries
 
-The Compose runner has no public network or Docker socket, a read-only trusted-test mount and process limits. It shares a Docker host and an internal network with the platform API and worker. Production execution of arbitrary untrusted code needs a separate isolation boundary. The Compose stack binds web and API ports to localhost and has no TLS edge or production backup setup.
+- Five live classification cases are blocked because the evaluator did not request a model call and the last Bedrock probe failed. A passing deterministic agent test does not establish live answer quality.
+- Three evaluation cases require real draft PR, approved PRD and requester-confirmed resolution records. Those records did not exist in the measured run.
+- The supplied deliverables brief identifies five demo scenarios. The original assignment PDF was not supplied, so exact PDF wording and hidden acceptance criteria cannot be verified.
+- The CollectOps dashboard total, daily report and productivity calculations are intentionally wrong in the baseline. Independent trusted tests expose them. The 7 PM call restriction is an intentional fictional policy, not a defect or legal claim.
+- Model cost remains unknown until both per-million-token rates are configured. There is no statistically meaningful live accuracy or latency study yet.
 
-The local project has not been deployed to a VM or Vercel. External DNS, TLS, credentials, managed database and Redis connections, backup and rollback, and production alerting remain to be configured and verified by the deployer. See `DEPLOYMENT.md` and `SECURITY.md`.
+## Security and scale boundaries
+
+The runner is non-root, resource limited, has no public network route or Docker socket, and receives no application or GitHub credentials. It still shares a Docker host and an internal network with platform services. Production execution of arbitrary untrusted code needs a stronger, separately administered boundary. The local Compose ports bind to localhost; there is no production TLS edge, backup schedule, disaster recovery exercise, rate-limit validation or alerting validation. See [security](SECURITY.md).
+
+## Future improvements
+
+1. Restore Bedrock connectivity and run human-scored, repeated live cases for the five demo scenarios.
+2. Validate Neon and Upstash end to end, including migrations, checkpoints, task delivery and recovery.
+3. Exercise an approved real draft PR, merge status sync, deployment record and requester verification.
+4. Deploy behind TLS with managed secrets, backup and rollback tests, stronger runner isolation, and operational alerts.
+5. Compare deterministic hashed retrieval with a stronger embedding model using a labelled knowledge set.

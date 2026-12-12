@@ -1,17 +1,81 @@
-# Architecture
+# Architecture and design
 
-Phase 1 consists of a Next.js platform UI and FastAPI platform API, a separate Next.js CollectOps UI and FastAPI CollectOps API, PostgreSQL with separate databases, and Redis. Later phases add durable agent workflows, tool execution, and a restricted runner. The platform API validates signed bearer tokens and checks organisation membership from its own database.
+ResolveAI is a modular product and engineering platform. Its workflow reads evidence, records decisions, and stops at human gates before changing or publishing code. CollectOps provides a separate, reproducible application to investigate.
 
-Phase 2 adds issue, message, classification, workflow run, and activity tables. A Celery worker executes a LangGraph thread keyed by issue ID. PostgreSQL checkpoints preserve an interrupted question across process restarts. The issue workspace reads actual database records and streams activity through SSE. The model adapter defaults to AWS Bedrock Converse with JSON Schema output; region, model, and credentials are supplied at runtime.
+## System at a glance
 
-Phase 3 adds a bounded investigation subgraph for bug and operational categories. Each model step chooses a typed read-only tool, records a hypothesis, concludes with cited evidence, or escalates. The gateway validates arguments, organisation membership, endpoint and repository scope, and limits; it persists tool executions, evidence, and audit records. CollectOps logs are stored in its own database and accessed through a protected endpoint. A dedicated PostgreSQL role permits platform reads of selected CollectOps records but no writes. Source access uses an approved GitHub repository when configured, with a local read-only fixture fallback for development. The issue workspace displays evidence and hypothesis history.
+```mermaid
+flowchart TB
+    User[Browser user] --> Web[ResolveAI · Next.js]
+    Web --> API[Platform API · FastAPI]
+    Web --> Auth[Better Auth · JWT/JWKS]
+    API --> DB[(Platform PostgreSQL + pgvector)]
+    API --> Redis[(Redis broker)]
+    Redis --> Worker[Celery worker · LangGraph]
+    Beat[Celery Beat · follow-ups] --> Redis
+    Worker --> Model[AWS Bedrock Converse]
+    Worker --> Tools[Read-only tool gateway]
+    Tools --> COAPI[CollectOps API]
+    Tools --> CODB[(CollectOps PostgreSQL · read-only role)]
+    Tools --> Policy[Business rules and source]
+    Worker --> Runner[Restricted sandbox runner]
+    Worker --> GitHub[GitHub draft PR API]
+    COUI[CollectOps · Next.js] --> COAPI
+    COAPI --> CODB
+```
 
-The platform database may use Neon while the sample application and authentication continue using Compose PostgreSQL. An optional direct migration URL keeps Alembic separate from a pooled application connection. Celery can use a TLS Upstash Redis URL with certificate validation. The issue lock is transaction scoped for compatibility with transaction pooling.
+| Layer | Responsibility | Main code |
+| --- | --- | --- |
+| Web and authentication | Sessions, issue workspace, approvals, knowledge and evaluation views | `apps/web` |
+| API | Organisation-scoped resources, RBAC, audit, persisted state | `apps/api/app/main.py`, `models.py` |
+| Orchestration | Durable classification, investigation, product and engineering tasks | `agent.py`, `workflow_tasks.py`, `investigation.py`, `product.py` |
+| Background processes | Work queue, scheduled reminders and PR reconciliation | `worker.py`, `followups.py` |
+| Test execution | Compare baseline and patch against trusted regressions | `services/sandbox-runner` |
+| Sample system | Seeded customers, agents, payments, calls and logs | `sandbox-app` |
 
-Phase 4 stores immutable engineering proposals and separate modification and publication approvals. Each approval records the repository, source prefix, base commit and exact patch hash. The worker sends only the selected source files and approved replacement to a non-root runner on an internal Compose network. The runner copies them to an ephemeral workspace, runs trusted tests mounted read-only, validates the patch anchor and hashes, and returns a bounded diff and test results. Failed tests trigger a fresh investigation before a revised proposal, with two attempts maximum. Publication uses GitHub REST calls from the worker only, a deterministic branch name, exact content checks and PR lookup for retry safety. No test container receives application or GitHub credentials.
+## Agent workflows
 
-Phase 5 routes feature and enhancement requests into a product subgraph. Stakeholder messages become separate immutable requirement records. The graph reads organisation-scoped verified knowledge, asks contextual questions, detects conflicts and creates structured PRD drafts. A human decision resolves a conflict without deleting either statement. Each PRD edit creates a version with a content hash and requirement set. A product manager or admin approves that exact version before ticket generation; added requirements and new PRD versions invalidate approvals and flag existing tickets for review. Knowledge versions retain source, authority, verification and validity metadata. PostgreSQL stores deterministic text embeddings in pgvector for similarity search, with only verified versions sent to the product graph.
+```mermaid
+flowchart LR
+    Intake[Issue and messages] --> Classify[Classify or ask]
+    Classify -->|Bug / operational| Investigate[Bounded read-only investigation]
+    Classify -->|Feature / enhancement| Product[Requirements and PRD]
+    Investigate --> Evidence[Hypotheses and cited evidence]
+    Evidence --> Proposal[One-file patch proposal]
+    Proposal --> Modify[Human modification approval]
+    Modify --> Test[Runner: baseline and patched tests]
+    Test -->|Fail| Retry[Reinvestigate · max 2 attempts]
+    Test -->|Pass| Publish[Human publication approval]
+    Publish --> PR[Draft pull request]
+    Product --> Conflict[Clarify / resolve conflicts]
+    Conflict --> PRD[Versioned PRD]
+    PRD --> Gate[Human PRD approval]
+    Gate --> Tickets[Engineering tickets]
+```
 
-Phase 6 adds issue and ticket ownership, delivery transitions, requester confirmation and reopening. A separate Celery Beat process schedules blocker scans and GitHub PR reconciliation. Follow-ups are keyed to one issue resource, persisted and escalated after three due reminders; their delivery surface is the in-app board. PR sync validates the repository, base and head branch before updating open, closed or merged state. A merge never implies deployment, and deployment never implies business resolution. Admin audit and metrics APIs expose scoped action history, workflow failures, tool latency, model calls, token usage and optional configured cost estimates. The evaluation worker reads expected cases from a separate manifest and persists each executed pass, failure or block; live model cases and actual delivery records are measured only when available.
+Celery executes LangGraph threads keyed by issue ID. PostgreSQL checkpoints allow a question to survive process restarts. A unique active-run guard and transaction-scoped lock prevent concurrent work on one issue. Each tool call has validated arguments, a bounded result, an evidence reference and an audit trail. Root-cause recording requires independent evidence source types. New stakeholder statements remain immutable; changing PRD scope invalidates old approval.
 
-Phase 7 adds API database readiness probes, frontend health probes, dependency-aware Compose startup, generated local credentials and a disposable clean-install check. The clean install exercises real signup, role and organisation denial, migrations, CollectOps reads and the runner. The API, worker and Beat have distinct processes; the runner is reachable only on the internal Compose network. The repository includes a self deployment runbook, but no external release has been made.
+## Data model
+
+The platform and CollectOps use separate databases and credentials. Better Auth tables share the platform database but retain separate application responsibility.
+
+| Domain | Important tables | Design purpose |
+| --- | --- | --- |
+| Identity and work | `organisations`, `memberships`, `issues`, `messages`, `classifications`, `workflow_runs` | Scope users and durable requests. |
+| Investigation | `tool_executions`, `evidence`, `hypotheses`, `activity_events`, `audit_events` | Preserve what was observed and why a decision was made. |
+| Engineering | `engineering_proposals`, `patch_approvals` | Bind review to an exact source, base commit and patch hash. |
+| Product | `stakeholder_requirements`, `requirement_conflicts`, `prd_versions`, `prd_approvals`, `engineering_tickets` | Preserve contradictory statements and versioned decisions. |
+| Knowledge and operations | `knowledge_records`, `followups`, `model_calls`, `evaluation_runs`, `evaluation_results` | Verified retrieval, ownership, metrics and measured outcomes. |
+| CollectOps | `customers`, `agents`, `payments`, `call_logs`, `application_logs` | Reproducible records for investigation. |
+
+Knowledge versions carry source, authority, verification and validity metadata. PostgreSQL pgvector stores deterministic hashed embeddings; only verified records enter the product graph. This avoids promoting an AI draft into organisational policy.
+
+## Trust and execution boundaries
+
+Better Auth issues signed JWTs; the API verifies JWKS and checks platform membership and role. Investigation tools are read-only and allowlisted. CollectOps database queries use a role denied write access. The runner is non-root, has a read-only trusted-test mount, ephemeral workspace, process limits, no Docker socket and no public network route. It receives source snapshots and a scoped service token rather than application or GitHub secrets.
+
+Modification approval and publication approval are separate. Both bind repository, source prefix, base commit and exact patch hash. A passing targeted regression must not turn an earlier passing test into a failure. The publisher creates a draft PR with deterministic branch and content checks; it never merges or deploys. The issue lifecycle separately records merge, deployment and requester confirmation. See [security](SECURITY.md) for residual risks.
+
+## Runtime and deployment
+
+The local Compose stack runs the API, web, worker, Beat, runner, CollectOps API and web, PostgreSQL and Redis. API `/ready` checks database access; web `/api/health` checks process availability. Both APIs migrate at startup; CollectOps seeds its fixture. The generated local env keeps development independent of optional Neon and Upstash connections. A production release requires a TLS edge, managed secrets, backup strategy and stronger runner isolation; no external release has been verified. See [deployment](DEPLOYMENT.md).
