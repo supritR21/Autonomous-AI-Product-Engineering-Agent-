@@ -12,6 +12,7 @@ Source: user supplied ResolveAI blueprint. The original assignment PDF was not p
 | Read-only investigation and evidence | `apps/api/app/investigation.py`, `app/tool_gateway.py` | 9 Docker tests; live fixture smoke trace | Partial: live model and remote GitHub unverified |
 | Code approval and execution | `apps/api/app/engineering.py`, `engineering_tasks.py`, `services/sandbox-runner` | 5 runner tests; live patch smoke | Runner verified, GitHub PR pending |
 | PRD, conflicts, tickets and knowledge | `apps/api/app/product.py`, `app/knowledge.py`, `apps/web` | 29 API tests; local migration at head; live model and Neon pending | Phase 5 locally verified, external integration pending |
-| Ownership follow-ups | `apps/api` | Phase 6 evaluation | Pending phase 6 |
+| Ownership and scheduled follow-ups | `apps/api/app/lifecycle.py`, `app/followups.py`, Celery Beat, `apps/web` | Local lifecycle and scheduler tests | Implemented and locally verified |
 | Real GitHub PR | `apps/api/app/engineering_tasks.py` | CollectOps baseline verified on remote; application token lacks write access | Publisher implemented; live PR unverified |
-| Deployment and evaluation | `docs`, `evaluations` | Smoke and evaluation runs | Pending phase 6–7 |
+| Evaluation and observability | `apps/api/app/evaluations.py`, `app/observability.py`, `apps/api/evaluations`, `apps/web` | 39 recorded cases: 31 passed, 0 failed, 8 blocked | Phase 6 measured locally; live integrations pending |
+| Deployment | Phase 7 | Remote smoke and release evidence | Pending phase 7 |
