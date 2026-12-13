@@ -1,7 +1,7 @@
 import {randomBytes,randomUUID} from 'node:crypto';
 import {NextRequest,NextResponse} from 'next/server';
 import {auth} from '@/lib/auth';
-import {createDemoOrganisation,demoEnabled} from '@/lib/demo';
+import {createDemoOrganisation,demoEnabled,hasOrganisationMembership} from '@/lib/demo';
 
 export const runtime='nodejs';
 const starts=new Map<string,{count:number;until:number}>();
@@ -10,7 +10,7 @@ const appUrl=(path:string,request:NextRequest)=>new URL(path,process.env.BETTER_
 export async function GET(request:NextRequest){
   if(!demoEnabled())return NextResponse.redirect(appUrl('/login',request));
   const existing=await auth.api.getSession({headers:request.headers});
-  if(existing&&!request.nextUrl.searchParams.has('reset'))return NextResponse.redirect(appUrl('/dashboard',request));
+  if(existing&&!request.nextUrl.searchParams.has('reset')&&await hasOrganisationMembership(existing.user.id))return NextResponse.redirect(appUrl('/dashboard',request));
   const ip=request.headers.get('x-forwarded-for')?.split(',')[0]?.trim()||'unknown';
   const now=Date.now();const previous=starts.get(ip);const current=previous&&previous.until>now?previous:{count:0,until:now+3600000};
   if(current.count>=10)return NextResponse.json({detail:'Demo session limit reached. Try later.'},{status:429});

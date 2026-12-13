@@ -12,6 +12,11 @@ export async function demoMembership(userId:string){
   return result.rows[0]||null;
 }
 
+export async function hasOrganisationMembership(userId:string){
+  const result=await pool.query('SELECT 1 FROM memberships WHERE user_id=$1 LIMIT 1',[userId]);
+  return result.rowCount===1;
+}
+
 export async function createDemoOrganisation(userId:string,id:string){
   const client=await pool.connect();
   try{await client.query('BEGIN');const org=await client.query<{id:number}>('INSERT INTO organisations (name) VALUES ($1) RETURNING id',[`Demo Workspace ${id}`]);await client.query('INSERT INTO memberships (organisation_id,user_id,role) VALUES ($1,$2,$3)',[org.rows[0].id,userId,'business_user']);await client.query('COMMIT');return org.rows[0].id}catch(error){await client.query('ROLLBACK');throw error}finally{client.release()}

@@ -14,13 +14,13 @@ export default function AppShell({children}:{children:React.ReactNode}){
   const [menu,setMenu]=useState(false);
   const [palette,setPalette]=useState(false);
   const [theme,setTheme]=useState('light');
-  const [demo,setDemo]=useState<{enabled:boolean;active?:boolean;role?:string;orgId?:number}|null>(null);
+  const [demo,setDemo]=useState<{enabled:boolean;active?:boolean;needsWorkspace?:boolean;role?:string;orgId?:number}|null>(null);
   const publicPage=path==='/'||path==='/login'||path==='/signup';
   useEffect(()=>{const saved=localStorage.getItem('resolveai-theme');if(saved)setTheme(saved)},[]);
   useEffect(()=>{document.documentElement.dataset.theme=theme;localStorage.setItem('resolveai-theme',theme)},[theme]);
   useEffect(()=>{function key(e:KeyboardEvent){if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();setPalette(v=>!v)}if(e.key==='Escape'){setPalette(false);setMenu(false)}}window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key)},[]);
   useEffect(()=>{setMenu(false);setPalette(false)},[path]);
-  useEffect(()=>{fetch('/api/demo/status').then(r=>r.json()).then(setDemo).catch(()=>{})},[path]);
+  useEffect(()=>{fetch('/api/demo/status').then(r=>r.json()).then(data=>{setDemo(data);if(data.needsWorkspace)window.location.assign('/api/demo/start')}).catch(()=>{})},[path]);
   if(publicPage)return <>{children}</>;
   const activeOrg=demo?.active?String(demo.orgId):search.get('org')||org;
   const href=(url:string)=>url==='/dashboard'?url:`${url}?org=${activeOrg}`;

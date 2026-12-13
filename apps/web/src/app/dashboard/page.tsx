@@ -24,6 +24,7 @@ export default async function Dashboard(){
     if(!response.ok)throw Error('Organisations unavailable');organisations=await response.json();
     if(organisations[0]){const base=`${process.env.API_INTERNAL_URL}/api/v1/organisations/${organisations[0].id}`;const [issueResponse,followResponse]=await Promise.all([fetch(`${base}/issues`,{headers:authHeaders,cache:'no-store'}),fetch(`${base}/followups`,{headers:authHeaders,cache:'no-store'})]);if(issueResponse.ok)issues=await issueResponse.json();if(followResponse.ok)followups=await followResponse.json()}
   }catch{unavailable=true}
+  if(demoEnabled()&&!unavailable&&!organisations.length)redirect('/api/demo/start');
   const org=organisations[0];const newUrl=org?`/issues/new?org=${org.id}`:'/issues/new';
   const active=issues.filter(issue=>!['resolution_verified','closed'].includes(issue.status));
   const pending=followups.filter(item=>item.status!=='completed');
