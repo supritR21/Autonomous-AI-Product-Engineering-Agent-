@@ -55,3 +55,9 @@ The user requested OpenAI with a lower-cost mini model. OpenAI is now the defaul
 ### 13 December 2026 · Lower-cost live model
 
 The user added an OpenAI key to `.env`; the active Compose stack reads `.runtime/local.env`, so the key was copied there without displaying it. The selected model is `gpt-6-luna`, with `reasoning.effort=none`, capped output and no SDK retries. OpenAI lists standard token rates of $0.10 input and $0.50 output per million, below the previous mini model's rates. All 41 API tests passed with 3 skipped. A single bounded live classification from the rebuilt worker returned `bug` and one valid evidence ID. Investigation, product decisions, patch quality and full workflow costs remain unverified.
+
+### 13 December 2026 · Readable issue assessment
+
+The issue workspace now presents the latest persisted classification as a structured assessment with its exact justification, model confidence labelled as an estimate, validated source references and a suggested next step. Related request links are resolved from the same organisation's request list. Streamed events are parsed into a deduplicated activity timeline rather than displaying JSON. A potential duplicate explains why it has no separate engineering proposal. The design keeps historical classifications available and leaves approval gates unchanged.
+
+The first headless desktop and mobile review of a fresh demo request exposed an investigation failure: the low-cost model returned one valid JSON object followed by a stray token. The worker now recovers only a single schema-valid leading object with a short non-JSON suffix; multiple objects or invalid fields still fail. A live investigation probe then returned a parsed `inspect_api` step. The API suite passed 42 tests with 3 skipped. Older malformed-output runs display a readable error, while their original stored results remain unchanged. Full issue resolution is still not claimed from this probe.
