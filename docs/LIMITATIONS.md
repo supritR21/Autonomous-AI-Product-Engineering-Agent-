@@ -6,7 +6,7 @@
 
 | Area | Observed result | Consequence | Next verification |
 | --- | --- | --- | --- |
-| OpenAI | The selected `gpt-5.4-mini` path has passed local tests, but no API key is present in the local env and the user reports exhausted credit. | Live model answers are unverified. | Add a funded key to the ignored local env and run one bounded classification call. |
+| OpenAI | The local worker has a key and a bounded live `gpt-6-luna` classification returned a structured `bug` decision with one cited test message. | Classification connectivity is verified; complete investigation, PRD and patch quality are not. | Run reviewed end-to-end scenarios and inspect evidence, costs and approvals. |
 | AWS Bedrock | The current worker reaches Bedrock, but both Claude Haiku 4.5 and Amazon Nova Micro return `ValidationException: Operation not allowed` for a minimal Converse request. | Live classification, questions and PRD quality cannot be assessed. | Check AWS account verification, model availability and the API key's IAM permissions; then rerun the minimal probe before retrying a workflow. |
 | Neon PostgreSQL | Supplied pooled and derived direct URLs both fail with `OperationalError` from the API container, though TCP reaches the pooler host. | External database, checkpoint and migration behavior are unverified. | Diagnose SSL or service connection, then migrate and run smoke checks against Neon. |
 | Upstash Redis | Last remote worker probe returned `ConnectionError`. | External broker reliability is unverified. | Validate `rediss://` connection and certificate verification from the worker. |
@@ -17,13 +17,13 @@ The local Compose stack uses its own PostgreSQL and Redis and remains runnable w
 
 ## Product and evaluation boundaries
 
-- Demo mode now skips manual signup by creating isolated Better Auth visitors. Its fresh-workspace action does not delete old demo accounts or organisations; long-running public deployments need retention cleanup. The in-process signup limiter is not a distributed abuse control. Live AI still depends on a funded OpenAI key or restored Bedrock access.
+- Demo mode now skips manual signup by creating isolated Better Auth visitors. Its fresh-workspace action does not delete old demo accounts or organisations; long-running public deployments need retention cleanup. The in-process signup limiter is not a distributed abuse control. One live OpenAI classification succeeded; complete agent runs remain unverified.
 
-- Five live classification cases are blocked because the evaluator did not request a model call and the last Bedrock probe failed. A passing deterministic agent test does not establish live answer quality.
+- Five live classification cases were blocked in the last recorded evaluator run because it did not request model calls. The subsequent single live OpenAI probe does not replace those evaluator results or establish answer quality.
 - Three evaluation cases require real draft PR, approved PRD and requester-confirmed resolution records. Those records did not exist in the measured run.
 - The supplied deliverables brief identifies five demo scenarios. The original assignment PDF was not supplied, so exact PDF wording and hidden acceptance criteria cannot be verified.
 - The CollectOps dashboard total, daily report and productivity calculations are intentionally wrong in the baseline. Independent trusted tests expose them. The 7 PM call restriction is an intentional fictional policy, not a defect or legal claim.
-- Sample OpenAI mini pricing is configured for estimated cost tracking; no successful live token usage has been measured. There is no statistically meaningful live accuracy or latency study yet.
+- Sample `gpt-6-luna` pricing is configured for estimated cost tracking. The successful standalone probe was not tied to an organisation or issue and therefore did not produce an application cost record. There is no statistically meaningful live accuracy or latency study yet.
 
 ## Security and scale boundaries
 

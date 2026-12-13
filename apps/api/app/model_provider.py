@@ -8,7 +8,7 @@ from pydantic import BaseModel
 from .observability import record_model_call, started
 
 
-DEFAULT_OPENAI_MODEL = "gpt-5.4-mini"
+DEFAULT_OPENAI_MODEL = "gpt-6-luna"
 
 
 def provider() -> str:
@@ -28,7 +28,8 @@ def openai_structured(prompt: str, context: object, response_model: type[BaseMod
         response = OpenAI(timeout=90, max_retries=0).responses.parse(
             model=model, instructions=prompt,
             input=[{"role": "user", "content": json.dumps(context, default=str)}],
-            text_format=response_model, max_output_tokens=max_tokens, store=False)
+            text_format=response_model, max_output_tokens=max_tokens, store=False,
+            **({"reasoning": {"effort": "none"}} if model == "gpt-6-luna" else {}))
     except Exception as exc:
         record_model_call(metadata or {}, phase, "openai", model, began, error=exc)
         raise

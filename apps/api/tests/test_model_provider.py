@@ -11,7 +11,7 @@ class Example(BaseModel):
     answer: str
 
 
-def test_openai_structured_call_uses_mini_model_and_records_tokens(monkeypatch):
+def test_openai_structured_call_uses_low_cost_model_and_records_tokens(monkeypatch):
     calls = []
     records = []
 
@@ -34,6 +34,7 @@ def test_openai_structured_call_uses_mini_model_and_records_tokens(monkeypatch):
     assert calls[0]["max_output_tokens"] == 80
     assert calls[0]["store"] is False
     assert calls[0]["text_format"] is Example
+    assert calls[0]["reasoning"] == {"effort": "none"}
     assert records[0][1]["response"]["usage"] == {"inputTokens": 24, "outputTokens": 6}
 
 

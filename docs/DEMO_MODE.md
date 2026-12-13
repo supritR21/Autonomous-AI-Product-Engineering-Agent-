@@ -37,7 +37,7 @@ The CollectOps sample app is directly accessible at `COLLECTOPS_PUBLIC_URL` (loc
 
 ## Verification
 
-Local execution verified direct entry to the dashboard, no signup prompt, a server-side switch to engineer, two independent visitor organisations, own-organisation 200 responses, cross-organisation 403 responses, and a business-user denial on the admin endpoint. The OpenAI mini model path passes local tests, but a funded key is not configured; the five scenario shortcuts are real request starters but do not prove live AI completion. See [evaluation](EVALUATION.md) and [limitations](LIMITATIONS.md).
+Local execution verified direct entry to the dashboard, no signup prompt, a server-side switch to engineer, two independent visitor organisations, own-organisation 200 responses, cross-organisation 403 responses, and a business-user denial on the admin endpoint. One bounded live OpenAI classification succeeded with `gpt-6-luna`; the five scenario shortcuts are real request starters but do not prove complete agent runs. See [evaluation](EVALUATION.md) and [limitations](LIMITATIONS.md).
 
 The new-request form resolves the organisation from the authenticated session. A stale URL using `org=1` is corrected to the visitor's actual organisation before submission; a direct API request to `org=1` still returns 403. The local integration check confirmed the same sample request succeeds with the correct organisation and returns 201.
 

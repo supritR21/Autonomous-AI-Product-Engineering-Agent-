@@ -51,3 +51,7 @@ The worker has a Bedrock bearer token, targets `ap-southeast-2`, and reaches Con
 ### 13 December 2026 · OpenAI mini model path
 
 The user requested OpenAI with a lower-cost mini model. OpenAI is now the default provider for classification, investigation, product decisions, ticket drafting and engineering proposals; Bedrock remains selectable. Calls share Pydantic structured parsing, capped output tokens, zero SDK retries, no response storage request and token-use recording. The default is `gpt-5.4-mini` with sample input/output rates in the local env. Missing keys and exhausted quota stop runs explicitly. Local tests verify the dispatch and request settings; no live completion is claimed because the key is absent and the user reports expired credit.
+
+### 13 December 2026 · Lower-cost live model
+
+The user added an OpenAI key to `.env`; the active Compose stack reads `.runtime/local.env`, so the key was copied there without displaying it. The selected model is `gpt-6-luna`, with `reasoning.effort=none`, capped output and no SDK retries. OpenAI lists standard token rates of $0.10 input and $0.50 output per million, below the previous mini model's rates. All 41 API tests passed with 3 skipped. A single bounded live classification from the rebuilt worker returned `bug` and one valid evidence ID. Investigation, product decisions, patch quality and full workflow costs remain unverified.
