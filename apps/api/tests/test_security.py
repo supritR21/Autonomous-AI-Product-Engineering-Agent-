@@ -1,4 +1,6 @@
 from fastapi import HTTPException
+import jwt
+import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
@@ -6,6 +8,7 @@ from app.database import Base
 from app.models import Membership, Organisation
 from app.security import require_membership
 from app.main import evaluation_cases, is_demo_org
+from app import security
 
 
 def test_organisation_isolation_and_roles():
@@ -52,3 +55,22 @@ def test_evaluation_case_definitions_require_membership_and_reader_role():
                 assert False, "evaluation definition should be denied"
             except HTTPException as exc:
                 assert exc.status_code == 403
+
+
+@pytest.mark.parametrize(("error", "status", "detail"), [
+    (jwt.ExpiredSignatureError("expired"), 401, "Session token expired"),
+    (jwt.InvalidTokenError("invalid"), 401, "Invalid token"),
+    (jwt.PyJWKClientConnectionError("unavailable"), 503, "Authentication keys unavailable"),
+])
+def test_token_failures_are_distinguished_without_disabling_validation(monkeypatch, error, status, detail):
+    monkeypatch.setenv("JWKS_URL", "http://auth.example/jwks")
+    monkeypatch.setenv("JWT_ISSUER", "test")
+    monkeypatch.setenv("JWT_AUDIENCE", "test")
+    class FakeKeys:
+        def get_signing_key_from_jwt(self, token):
+            raise error
+    monkeypatch.setattr(security, "jwks_client", lambda url: FakeKeys())
+    with pytest.raises(HTTPException) as caught:
+        security.current_user("Bearer token")
+    assert caught.value.status_code == status
+    assert caught.value.detail == detail
