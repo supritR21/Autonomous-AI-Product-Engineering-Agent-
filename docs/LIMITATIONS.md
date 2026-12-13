@@ -1,12 +1,12 @@
 # Known limitations and open work
 
-**What is verified:** the local Compose stack, three disposable clean installations, 59 API tests against PostgreSQL, fixture investigation, runner comparison, authentication and organisation isolation. One additional live CollectOps request reached an evidence-backed investigation finding after the reliability changes. The last [evaluation](EVALUATION.md) recorded **31 passed, 0 failed, 8 blocked**. Blocked cases are incomplete evidence, not successes.
+**What is verified:** the local Compose stack, three disposable clean installations, 61 API tests against PostgreSQL, fixture investigation, runner comparison, authentication and organisation isolation. One additional live CollectOps request reached an evidence-backed investigation finding after the reliability changes. The last [evaluation](EVALUATION.md) recorded **31 passed, 0 failed, 8 blocked**. Blocked cases are incomplete evidence, not successes.
 
 ## External integrations
 
 | Area | Observed result | Consequence | Next verification |
 | --- | --- | --- | --- |
-| OpenAI | A live request still failed after two schema-invalid InvestigationStep outputs. The next request completed a bug classification and evidence-backed investigation with an assistant summary. | The bounded recovery is effective in one run, but model format failures remain possible. PRD and patch quality are not established. | Run reviewed end-to-end scenarios and inspect evidence, costs and approvals. |
+| OpenAI | One live request completed a bug classification and evidence-backed investigation; two other live investigations stopped after two schema-invalid InvestigationStep outputs each. | The low-cost model remains intermittently unable to return valid structured output. The completed classification is now retained on a later failure, but a root cause is not claimed. PRD and patch quality are not established. | Run reviewed end-to-end scenarios and inspect evidence, costs and approvals; consider a stronger model if format failures persist. |
 | AWS Bedrock | The current worker reaches Bedrock, but both Claude Haiku 4.5 and Amazon Nova Micro return `ValidationException: Operation not allowed` for a minimal Converse request. | Live classification, questions and PRD quality cannot be assessed. | Check AWS account verification, model availability and the API key's IAM permissions; then rerun the minimal probe before retrying a workflow. |
 | Neon PostgreSQL | Supplied pooled and derived direct URLs both fail with `OperationalError` from the API container, though TCP reaches the pooler host. | External database, checkpoint and migration behavior are unverified. | Diagnose SSL or service connection, then migrate and run smoke checks against Neon. |
 | Upstash Redis | Last remote worker probe returned `ConnectionError`. | External broker reliability is unverified. | Validate `rediss://` connection and certificate verification from the worker. |
