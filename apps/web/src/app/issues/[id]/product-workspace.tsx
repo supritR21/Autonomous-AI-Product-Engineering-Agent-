@@ -7,7 +7,7 @@ export type PRD={id:string;version_number:number;content:Record<string,unknown>;
 export type PRDApproval={id:string;prd_version_id:string;content_hash:string;decision:string;actor_id:string};
 export type Ticket={id:string;prd_version_id:string;title:string;description:string;acceptance_criteria:string[];dependencies:string[];requirement_ids:string[];status:string};
 export type ProductDetail={classification:string|null;requirements:Requirement[];conflicts:Conflict[];prd_versions:PRD[];prd_approvals:PRDApproval[];tickets:Ticket[]};
-type Props={issue:ProductDetail;org:string;busy:boolean;post:(path:string,body?:unknown)=>Promise<void>};
+type Props={issue:ProductDetail;org:string;busy:boolean;post:(path:string,body?:unknown)=>Promise<boolean>};
 
 export default function ProductWorkspace({issue,org,busy,post}:Props){
   const [requirement,setRequirement]=useState('');
