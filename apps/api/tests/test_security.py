@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from app.database import Base
 from app.models import Membership, Organisation
 from app.security import require_membership
-from app.main import is_demo_org
+from app.main import evaluation_cases, is_demo_org
 
 
 def test_organisation_isolation_and_roles():
@@ -33,3 +33,22 @@ def test_demo_organisation_boundary_persists_when_mode_is_off():
         db.commit()
         assert not is_demo_org(db, 1)
         assert is_demo_org(db, 2)
+
+
+def test_evaluation_case_definitions_require_membership_and_reader_role():
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    with Session(engine) as db:
+        db.add_all([Organisation(id=1, name="One"), Organisation(id=2, name="Two")])
+        db.add_all([Membership(organisation_id=1, user_id="manager", role="product_manager"),
+                    Membership(organisation_id=1, user_id="reader", role="business_user")])
+        db.commit()
+        manifest = evaluation_cases(1, "manager", db)
+        assert next(item for item in manifest if item["id"] == "CLS-001")["request"]
+        assert next(item for item in manifest if item["id"] == "CLS-001")["expected_category"] == "bug"
+        for org_id, user_id in [(2, "manager"), (1, "reader")]:
+            try:
+                evaluation_cases(org_id, user_id, db)
+                assert False, "evaluation definition should be denied"
+            except HTTPException as exc:
+                assert exc.status_code == 403

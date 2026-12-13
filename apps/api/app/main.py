@@ -153,7 +153,7 @@ def issue_detail(db: Session, issue: Issue) -> dict:
     followups = db.scalars(select(FollowUp).where(FollowUp.issue_id == issue.id)
                            .order_by(FollowUp.created_at.desc())).all()
     return {"id": issue.id, "organisation_id": issue.organisation_id, "title": issue.title,
-            "description": issue.description, "status": issue.status, "classification": issue.classification,
+            "description": issue.description, "created_at": issue.created_at.isoformat(), "status": issue.status, "classification": issue.classification,
             "root_cause": issue.root_cause, "created_by": issue.created_by,
             "assignee_id": issue.assignee_id, "confirmed_by": issue.confirmed_by,
             "confirmed_at": issue.confirmed_at.isoformat() if issue.confirmed_at else None,
@@ -763,6 +763,18 @@ def evaluation_results(org_id: int, user_id: str = Depends(current_user), db: Se
             "status": item.status, "actual": item.actual, "reason": item.reason,
             "duration_ms": item.duration_ms} for item in db.scalars(select(EvaluationResult).where(
                 EvaluationResult.run_id == run.id).order_by(EvaluationResult.case_id))]} for run in runs]
+
+
+@app.get("/api/v1/organisations/{org_id}/evaluations/cases")
+def evaluation_cases(org_id: int, user_id: str = Depends(current_user), db: Session = Depends(get_db)):
+    require_membership(org_id, {"product_manager", "admin"}, user_id, db)
+    from .evaluations import cases
+    return [{"id": case["id"], "category": case["category"],
+             "runner": case["runner"], "request": case.get("request"),
+             "expected_category": case.get("expected_category"),
+             "expected_check": case.get("check"),
+             "assertion": case.get("selector") or case.get("module")}
+            for case in cases()]
 
 
 @app.get("/api/v1/organisations/{org_id}/knowledge")
