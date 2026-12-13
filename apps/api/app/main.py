@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from time import monotonic
 from uuid import uuid4
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
@@ -160,7 +160,9 @@ def issue_detail(db: Session, issue: Issue) -> dict:
             "messages": [{"id": m.id, "role": m.role, "content": m.content, "created_at": m.created_at.isoformat()} for m in messages],
             "classification_history": [{"id": c.id, "category": c.category, "confidence": c.confidence,
                                         "justification": c.justification, "evidence_message_ids": c.evidence_ids} for c in history],
-            "runs": [{"id": r.id, "status": r.status, "error": r.error} for r in runs],
+            "runs": [{"id": r.id, "status": r.status, "error": r.error,
+                      "started_at": r.started_at.isoformat() if r.started_at else None,
+                      "finished_at": r.finished_at.isoformat() if r.finished_at else None} for r in runs],
             "evidence": [{"id": e.id, "execution_id": e.execution_id, "source_type": e.source_type,
                           "source_ref": e.source_ref, "content": e.content,
                           "collected_at": e.collected_at.isoformat()} for e in evidence],
@@ -807,6 +809,7 @@ def knowledge_add(org_id: int, body: KnowledgeIn,
 
 @app.get("/api/v1/organisations/{org_id}/issues/{issue_id}/events")
 async def events(org_id: int, issue_id: str, after: int = 0,
+                 last_event_id: str | None = Header(default=None),
                  user_id: str = Depends(current_user), db: Session = Depends(get_db)):
     issue_for_user(org_id, issue_id, user_id, db)
 
@@ -816,12 +819,12 @@ async def events(org_id: int, issue_id: str, after: int = 0,
                 ActivityEvent.id > cursor).order_by(ActivityEvent.id).limit(100)).all()
 
     async def stream():
-        cursor = after
+        cursor = max(after, int(last_event_id)) if last_event_id and last_event_id.isdecimal() else after
         for _ in range(120):
             rows = await asyncio.to_thread(load_events, cursor)
             for row in rows:
                 cursor = row.id
-                yield f"id: {row.id}\nevent: {row.kind}\ndata: {json.dumps(row.payload)}\n\n"
+                yield f"id: {row.id}\nevent: {row.kind}\ndata: {json.dumps({**row.payload, 'run_id': row.run_id, 'created_at': row.created_at.isoformat()})}\n\n"
             if not rows:
                 yield ": keepalive\n\n"
             await asyncio.sleep(1)

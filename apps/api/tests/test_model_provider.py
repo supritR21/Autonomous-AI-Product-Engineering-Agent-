@@ -113,6 +113,8 @@ def test_invalid_enum_stops_after_bounded_regeneration(monkeypatch):
     with pytest.raises(model_provider.StructuredOutputFailure) as caught:
         model_provider.openai_structured("Respond", {}, Choice, "classification")
     assert caught.value.category == "validation"
+    assert caught.value.phase == "classification"
+    assert caught.value.__cause__ is None
     assert len(attempts) == 2
 
 

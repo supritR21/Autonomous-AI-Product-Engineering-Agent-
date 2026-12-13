@@ -1,6 +1,6 @@
 import os
 from datetime import datetime, timezone
-from uuid import NAMESPACE_URL, uuid4, uuid5
+from uuid import NAMESPACE_URL, uuid5
 
 from celery import shared_task
 from botocore.exceptions import ClientError, NoCredentialsError
@@ -38,6 +38,28 @@ def assistant_message(db, issue_id: str, run_id: str, kind: str, content: str):
     if db.get(Message, message_id) is None:
         db.add(Message(id=message_id, issue_id=issue_id, sender_id="agent",
                        role="assistant", content=content))
+
+
+def persist_classification(db, issue: Issue, run_id: str, state: dict) -> None:
+    """Keep a completed triage decision even if a later graph node fails."""
+    if state.get("run_id") != run_id or state.get("issue_id") != issue.id or state.get("reuse_classification"):
+        return
+    category = state.get("category")
+    confidence = state.get("confidence")
+    justification = state.get("justification")
+    if category not in {"bug", "new_feature", "enhancement", "configuration_or_operational", "duplicate"} \
+            or not isinstance(confidence, (float, int)) or not 0 <= confidence <= 1 \
+            or not isinstance(justification, str) or not justification.strip():
+        return
+    classification_id = str(uuid5(NAMESPACE_URL, f"resolveai:{run_id}:classification"))
+    if db.get(Classification, classification_id) is not None:
+        return
+    evidence_ids = state.get("evidence_message_ids") or []
+    db.add(Classification(id=classification_id, issue_id=issue.id, category=category,
+                          confidence=confidence, justification=justification, evidence_ids=evidence_ids))
+    issue.classification = category
+    event(db, issue.id, run_id, "classification", {"category": category, "confidence": confidence,
+         "justification": justification, "evidence_message_ids": evidence_ids})
 
 
 def model_conversation(db, issue_id: str) -> list[dict]:
@@ -152,15 +174,7 @@ def execute_run(self, run_id: str, resume: dict | None = None):
             with SessionLocal.begin() as db:
                 run = db.get(WorkflowRun, run_id)
                 issue = db.get(Issue, run.issue_id)
-                if state.get("category") and not state.get("reuse_classification"):
-                    db.add(Classification(id=str(uuid4()), issue_id=issue.id,
-                                          category=state["category"], confidence=state["confidence"],
-                                          justification=state["justification"],
-                                          evidence_ids=state.get("evidence_message_ids", [])))
-                    issue.classification = state["category"]
-                    event(db, issue.id, run_id, "classification", {"category": state["category"],
-                         "confidence": state["confidence"], "justification": state["justification"],
-                         "evidence_message_ids": state.get("evidence_message_ids", [])})
+                persist_classification(db, issue, run_id, state)
                 if result.get("__interrupt__"):
                     question = interruption_question(result, issue.id)
                     if not question:
@@ -177,12 +191,21 @@ def execute_run(self, run_id: str, resume: dict | None = None):
                     event(db, issue.id, run_id, "run_completed", {})
                 run.finished_at = datetime.now(timezone.utc)
         except Exception as exc:
+            checkpoint_state = {}
+            if "checkpoint_url" in locals() and "config" in locals():
+                try:
+                    with PostgresSaver.from_conn_string(checkpoint_url) as recovery_saver:
+                        saved = recovery_saver.get_tuple(config)
+                        checkpoint_state = saved.checkpoint.get("channel_values", {}) if saved else {}
+                except Exception:
+                    pass
             with SessionLocal.begin() as db:
                 failed = db.get(WorkflowRun, run_id)
                 if failed is not None:
                     failed.status, failed.error = failure_state(exc)
                     failed.finished_at = datetime.now(timezone.utc)
                     issue = db.get(Issue, failed.issue_id)
+                    persist_classification(db, issue, run_id, checkpoint_state)
                     issue.status = failed.status
                     assistant_message(db, issue.id, run_id, "failure",
                                       f"The workflow stopped: {failed.error}\n\nYou can retry this run or add more context.")

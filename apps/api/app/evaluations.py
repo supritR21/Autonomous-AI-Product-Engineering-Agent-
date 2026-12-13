@@ -1,5 +1,6 @@
 """Execute versioned cases from outside runtime agent prompts and knowledge."""
 import json
+import os
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -50,7 +51,14 @@ def execute_case(case: dict, live_models: bool = False,
         except Exception as exc:
             return "blocked", {"error_type": type(exc).__name__}, "Model connection unavailable"
         expected = case["expected_category"]
-        actual = {"category": result.category, "asked_question": result.needs_more_information}
+        from .model_provider import DEFAULT_OPENAI_MODEL, provider
+        selected_provider = provider()
+        actual = {"category": result.category, "asked_question": result.needs_more_information,
+                  "question": result.question, "justification": result.justification,
+                  "evidence_message_ids": result.evidence_message_ids,
+                  "model": (os.getenv("OPENAI_FAST_MODEL") or DEFAULT_OPENAI_MODEL)
+                    if selected_provider == "openai" else os.getenv("BEDROCK_MODEL_ID"),
+                  "provider": selected_provider}
         return ("passed" if result.category == expected else "failed", actual,
                 None if result.category == expected else "Classification differs from expected")
     if kind == "database_state":

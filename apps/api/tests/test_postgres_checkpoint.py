@@ -88,3 +88,38 @@ def test_worker_question_and_resume_persisted(monkeypatch):
         assert db.get(WorkflowRun, second_run).status == "completed"
         assert db.get(Issue, issue_id).classification == "bug"
         assert len(db.scalars(select(Classification).where(Classification.issue_id == issue_id)).all()) == 2
+
+
+@pytest.mark.skipif(not os.getenv("DATABASE_URL", "").startswith("postgresql"), reason="PostgreSQL required")
+def test_completed_classification_survives_investigation_failure(monkeypatch):
+    from sqlalchemy import select
+    from app import agent, investigation
+    from app.database import SessionLocal
+    from app.model_provider import StructuredOutputFailure
+    from app.models import Classification, Issue, Message, WorkflowRun
+    from app.workflow_tasks import execute_run
+
+    issue_id, run_id, message_id = str(uuid4()), str(uuid4()), str(uuid4())
+    with SessionLocal.begin() as db:
+        db.add(Issue(id=issue_id, organisation_id=1, title="Incorrect dashboard total",
+                     description="Dashboard total does not match payments", status="open", created_by="test"))
+        db.add(Message(id=message_id, issue_id=issue_id, sender_id="test", role="user",
+                       content="Dashboard total does not match payments"))
+        db.add(WorkflowRun(id=run_id, issue_id=issue_id, status="pending", thread_id=issue_id))
+    monkeypatch.setenv("ENABLE_INVESTIGATION", "true")
+    monkeypatch.setattr(agent, "decide", lambda state: agent.Decision(
+        category="bug", confidence=0.9, justification="The reported total disagrees with payments",
+        evidence_message_ids=[message_id], needs_more_information=False, question=None))
+    monkeypatch.setattr(investigation, "plan_step", lambda state: (_ for _ in ()).throw(
+        StructuredOutputFailure("validation")))
+
+    with pytest.raises(StructuredOutputFailure):
+        execute_run.run(run_id)
+    with SessionLocal() as db:
+        issue = db.get(Issue, issue_id)
+        assert issue.status == "failed"
+        assert issue.classification == "bug"
+        assert db.get(WorkflowRun, run_id).status == "failed"
+        decisions = db.scalars(select(Classification).where(Classification.issue_id == issue_id)).all()
+        assert len(decisions) == 1
+        assert decisions[0].evidence_ids == [message_id]

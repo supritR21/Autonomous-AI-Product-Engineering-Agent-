@@ -15,9 +15,11 @@ logger = logging.getLogger(__name__)
 
 
 class StructuredOutputFailure(RuntimeError):
-    def __init__(self, category: str):
+    def __init__(self, category: str, phase: str | None = None):
         self.category = category
-        super().__init__(f"Model response could not be used ({category}). Retry the workflow.")
+        self.phase = phase
+        stage = f"The {phase} model response" if phase else "The model response"
+        super().__init__(f"{stage} could not be used ({category}). Retry the workflow.")
 
 
 def _refused(response: object) -> bool:
@@ -99,19 +101,19 @@ def openai_structured(prompt: str, context: object, response_model: type[BaseMod
             usage_record = {"usage": {"inputTokens": getattr(usage, "input_tokens", None),
                                       "outputTokens": getattr(usage, "output_tokens", None)}}
             if _refused(response):
-                failure = StructuredOutputFailure("refusal")
+                failure = StructuredOutputFailure("refusal", phase)
                 record_model_call(state, phase, "openai", actual_model, began, response=usage_record, error=failure)
                 raise failure
             if getattr(response, "status", "completed") == "incomplete":
-                failure = StructuredOutputFailure("incomplete")
+                failure = StructuredOutputFailure("incomplete", phase)
                 record_model_call(state, phase, "openai", actual_model, began, response=usage_record, error=failure)
                 raise failure
             if response.output_parsed is None:
-                failure = StructuredOutputFailure("missing_output")
+                failure = StructuredOutputFailure("missing_output", phase)
                 record_model_call(state, phase, "openai", actual_model, began, response=usage_record, error=failure)
                 raise failure
             if not isinstance(response.output_parsed, response_model):
-                failure = StructuredOutputFailure("schema_mismatch")
+                failure = StructuredOutputFailure("schema_mismatch", phase)
                 record_model_call(state, phase, "openai", actual_model, began, response=usage_record, error=failure)
                 raise failure
             record_model_call(state, phase, "openai", actual_model, began, response=usage_record)
@@ -131,7 +133,7 @@ def openai_structured(prompt: str, context: object, response_model: type[BaseMod
                                phase, model, state.get("run_id"), invalid_json_shape(exc))
             record_model_call(state, phase, "openai", model, began, error=exc)
             if attempt == 1:
-                raise StructuredOutputFailure("validation") from exc
+                raise StructuredOutputFailure("validation", phase) from None
         except StructuredOutputFailure as exc:
             logger.warning("model_response_failed phase=%s model=%s run_id=%s attempt=%s category=%s",
                            phase, model, state.get("run_id"), attempt + 1, exc.category)
@@ -144,4 +146,4 @@ def openai_structured(prompt: str, context: object, response_model: type[BaseMod
             if attempt == 1 or not _transient(exc):
                 raise
             sleep(0.5 * (2 ** attempt))
-    raise StructuredOutputFailure("validation")
+    raise StructuredOutputFailure("validation", phase)
