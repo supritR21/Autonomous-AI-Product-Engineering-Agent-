@@ -1,0 +1,69 @@
+{
+  "executed_at": "2026-12-13",
+  "environment": "local Compose API container",
+  "provider": "openai",
+  "model": "gpt-6-luna",
+  "method": "execute_case(case, live_models=True) once for each live_classification manifest case",
+  "results": [
+    {
+      "id": "CLS-001",
+      "status": "passed",
+      "expected": "bug",
+      "actual": {
+        "category": "bug",
+        "asked_question": false,
+        "question": null,
+        "justification": "The cash collected tile is reported to include a promised instalment that was not actually paid, so it appears to be showing an incorrect collected amount.",
+        "evidence_message_ids": ["request"]
+      }
+    },
+    {
+      "id": "CLS-002",
+      "status": "passed",
+      "expected": "new_feature",
+      "actual": {
+        "category": "new_feature",
+        "asked_question": false,
+        "question": null,
+        "justification": "The request is to add a weekly view showing successful contact rates per collector, and no existing related issue is supplied describing the same request.",
+        "evidence_message_ids": ["request"]
+      }
+    },
+    {
+      "id": "CLS-003",
+      "status": "passed",
+      "expected": "enhancement",
+      "actual": {
+        "category": "enhancement",
+        "asked_question": false,
+        "question": null,
+        "justification": "The request asks to improve the performance of an existing dashboard, which is an enhancement. No related issue was supplied describing the same request.",
+        "evidence_message_ids": ["request"]
+      }
+    },
+    {
+      "id": "CLS-004",
+      "status": "passed",
+      "expected": "configuration_or_operational",
+      "actual": {
+        "category": "configuration_or_operational",
+        "asked_question": true,
+        "question": "Is the calling screen expected to be available after 7 p.m. for your account or organization?",
+        "justification": "The caller reports that access to the calling screen is blocked after a particular time, which sounds like a time-based restriction or setting. The supplied context does not establish whether this is intended behavior or a defect.",
+        "evidence_message_ids": ["request"]
+      }
+    },
+    {
+      "id": "CLS-005",
+      "status": "passed",
+      "expected": "duplicate",
+      "actual": {
+        "category": "duplicate",
+        "asked_question": false,
+        "question": null,
+        "justification": "The user identifies this as the already reported pending-payment total problem, and the supplied related issue describes the same problem: unpaid pending payments are included in a collection total.",
+        "evidence_message_ids": ["request", "earlier-issue"]
+      }
+    }
+  ]
+}

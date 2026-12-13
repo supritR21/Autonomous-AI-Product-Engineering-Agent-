@@ -19,7 +19,7 @@ The local Compose stack uses its own PostgreSQL and Redis and remains runnable w
 
 - Demo mode skips manual signup by creating isolated Better Auth visitors. Its fresh-workspace action does not delete old demo accounts or organisations; long-running public deployments need retention cleanup. The in-process signup limiter is not a distributed abuse control. The historical Invalid token screenshot was not reproduced with a fresh session; the exact old cause remains unknown.
 
-- Five live classification cases were blocked in the last recorded evaluator run because it did not request model calls. The subsequent single live OpenAI probe does not replace those evaluator results or establish answer quality.
+- Five live classification cases were blocked in the last recorded evaluator run because it did not request model calls. A separate OpenAI probe passed all five once, but does not replace that persisted run or establish repeated answer quality or full scenario completion.
 - Three evaluation cases require real draft PR, approved PRD and requester-confirmed resolution records. Those records did not exist in the measured run.
 - The supplied deliverables brief identifies five demo scenarios. The original assignment PDF was not supplied, so exact PDF wording and hidden acceptance criteria cannot be verified.
 - The CollectOps dashboard total, daily report and productivity calculations are intentionally wrong in the baseline. Independent trusted tests expose them. The 7 PM call restriction is an intentional fictional policy, not a defect or legal claim.
