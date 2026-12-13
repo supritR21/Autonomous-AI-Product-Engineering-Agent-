@@ -10,7 +10,7 @@ async function forward(request:NextRequest, context:{params:Promise<{path:string
   const {path}=await context.params;
   const url=`${process.env.API_INTERNAL_URL}/api/${path.join('/')}${request.nextUrl.search}`;
   const body=request.method==='POST'?await request.text():undefined;
-  const send=(bearer:string)=>fetch(url,{method:request.method,headers:{Authorization:`Bearer ${bearer}`, ...(request.method==='POST'?{'Content-Type':'application/json'}:{})},body,cache:'no-store'});
+  const send=(bearer:string)=>fetch(url,{method:request.method,headers:{Authorization:`Bearer ${bearer}`, ...(request.method==='POST'?{'Content-Type':'application/json'}:{}), ...(request.headers.get('last-event-id')?{'Last-Event-ID':request.headers.get('last-event-id')||''}:{})},body,cache:'no-store'});
   let response=await send(token.token);
   if(response.status===401){
     if(request.method!=='GET')return NextResponse.json({detail:'Session authentication changed. Your draft is preserved; refresh this page and send again.'},{status:401});

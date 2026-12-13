@@ -49,7 +49,12 @@ function activityCopy(item:ActivityItem){
 }
 
 export function ActivityTimeline({items}:{items:ActivityItem[]}){
+  const grouped=new Map<string,ActivityItem[]>();
+  for(const item of items){
+    const run=typeof item.payload.run_id==='string'?item.payload.run_id:'Earlier activity';
+    grouped.set(run,[...(grouped.get(run)||[]),item]);
+  }
   return <section className="panel activity-panel" aria-labelledby="activity-title" aria-live="polite"><div className="section-heading"><div><p className="eyebrow">Progress</p><h2 id="activity-title">Agent activity</h2></div><span className="status-pill">{items.length} {items.length===1?'event':'events'}</span></div>
-    {items.length?<ol className="activity-list">{items.map(item=>{const copy=activityCopy(item);return <li className="activity-entry" data-tone={copy.tone} key={item.id}><span className="activity-dot" aria-hidden="true"/><div><strong>{copy.title}</strong><p>{copy.detail}</p></div></li>})}</ol>:<p className="muted activity-empty">The agent’s steps will appear here when a workflow starts.</p>}
+    {items.length?[...grouped].reverse().map(([run,events])=><div className="activity-run" key={run}><h3>Run {run.slice(0,8)}</h3><ol className="activity-list">{events.map(item=>{const copy=activityCopy(item);const when=typeof item.payload.created_at==='string'?new Date(item.payload.created_at).toLocaleTimeString():null;return <li className="activity-entry" data-tone={copy.tone} key={item.id}><span className="activity-dot" aria-hidden="true"/><div><strong>{copy.title}</strong><p>{copy.detail}</p>{when&&<small>{when}</small>}</div></li>})}</ol></div>):<p className="muted activity-empty">The agent’s steps will appear here when a workflow starts.</p>}
   </section>;
 }
