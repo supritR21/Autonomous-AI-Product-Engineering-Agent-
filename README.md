@@ -102,7 +102,3 @@ The three CollectOps regression failures on its original source are intentional.
 | `docs` | Design, decisions, evidence, limitations, and operations |
 
 **Source:** [ResolveAI](https://github.com/supritR21/Autonomous-AI-Product-Engineering-Agent-) · [CollectOps](https://github.com/supritR21/CollectOps)
-
-**Live deployment:** not available · **Demonstration video:** not available. These links should be added after the user deploys and records them.
-
-The original assignment PDF was not provided; the supplied development blueprint and the later deliverables brief are the documented requirement sources.
