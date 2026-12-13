@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from uuid import uuid4
 
 from celery import shared_task
-from botocore.exceptions import NoCredentialsError
+from botocore.exceptions import ClientError, NoCredentialsError
 from langgraph.checkpoint.postgres import PostgresSaver
 from langgraph.types import Command
 from sqlalchemy import select, text
@@ -16,6 +16,18 @@ from .worker import celery_app
 
 def event(db, issue_id: str, run_id: str, kind: str, payload: dict):
     db.add(ActivityEvent(issue_id=issue_id, run_id=run_id, kind=kind, payload=payload))
+
+
+def failure_state(exc: Exception) -> tuple[str, str]:
+    if isinstance(exc, ClientError):
+        error = exc.response.get("Error", {})
+        if error.get("Code") == "ValidationException" and error.get("Message") == "Operation not allowed":
+            return ("blocked", "Amazon Bedrock denied model invocation for this AWS account. Check account verification, model access and IAM permissions in the Bedrock console before retrying.")
+    if isinstance(exc, NoCredentialsError) or any(
+        term in str(exc) for term in ("OPENAI_API_KEY", "BEDROCK_MODEL_ID", "AWS_REGION")
+    ):
+        return ("blocked", str(exc)[:1000])
+    return ("failed", str(exc)[:1000])
 
 
 @celery_app.task(bind=True, max_retries=3)
@@ -91,9 +103,7 @@ def execute_run(self, run_id: str, resume: dict | None = None):
             with SessionLocal.begin() as db:
                 failed = db.get(WorkflowRun, run_id)
                 if failed is not None:
-                    failed.status = "blocked" if isinstance(exc, NoCredentialsError) or any(
-                        term in str(exc) for term in ("OPENAI_API_KEY", "BEDROCK_MODEL_ID", "AWS_REGION")) else "failed"
-                    failed.error = str(exc)[:1000]
+                    failed.status, failed.error = failure_state(exc)
                     failed.finished_at = datetime.now(timezone.utc)
                     issue = db.get(Issue, failed.issue_id)
                     issue.status = failed.status

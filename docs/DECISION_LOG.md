@@ -43,3 +43,7 @@ The original assignment PDF was not provided. The user supplied development blue
 ### 13 December 2026 · Unassigned demo sessions
 
 An existing Better Auth account without any organisation membership could reach workspace pages but could neither list nor submit requests. Demo entry now creates a new isolated identity and organisation for such a session. The shell and dashboard route an unassigned session to that entry, and request pages resolve membership before using an organisation ID from the URL. This retains server-side organisation denial instead of granting access to a fallback ID. The rebuilt web service passed its build, and a local HTTP probe confirmed recovery from zero organisations, own-organisation requests at 200, and cross-organisation requests at 403.
+
+### 13 December 2026 · Bedrock invocation blocked
+
+The worker has a Bedrock bearer token, targets `ap-southeast-2`, and reaches Converse. A minimal call to both the configured Claude Haiku 4.5 inference profile and Amazon Nova Micro returned `ValidationException: Operation not allowed`. This reproduces the failure independently of the agent prompt and structured-output schema. The workflow now records this exact denial as `blocked` with account-access guidance, and the issue page explains older failed runs the same way. No model answer or successful classification is claimed.

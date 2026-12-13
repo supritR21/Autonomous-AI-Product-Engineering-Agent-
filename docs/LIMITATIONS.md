@@ -6,7 +6,7 @@
 
 | Area | Observed result | Consequence | Next verification |
 | --- | --- | --- | --- |
-| AWS Bedrock | Live request fails with `SSLError` during TLS; no model response. | Live classification, questions and PRD quality cannot be assessed. | Resolve container or host TLS path, then run explicit live cases and inspect outputs. |
+| AWS Bedrock | The current worker reaches Bedrock, but both Claude Haiku 4.5 and Amazon Nova Micro return `ValidationException: Operation not allowed` for a minimal Converse request. | Live classification, questions and PRD quality cannot be assessed. | Check AWS account verification, model availability and the API key's IAM permissions; then rerun the minimal probe before retrying a workflow. |
 | Neon PostgreSQL | Supplied pooled and derived direct URLs both fail with `OperationalError` from the API container, though TCP reaches the pooler host. | External database, checkpoint and migration behavior are unverified. | Diagnose SSL or service connection, then migrate and run smoke checks against Neon. |
 | Upstash Redis | Last remote worker probe returned `ConnectionError`. | External broker reliability is unverified. | Validate `rediss://` connection and certificate verification from the worker. |
 | GitHub publication | Repository read works; no app-created draft PR exists. | Contents and Pull requests write behavior is unverified. | Approve a passing proposal and publish a draft PR with the application token. |
@@ -16,7 +16,7 @@ The local Compose stack uses its own PostgreSQL and Redis and remains runnable w
 
 ## Product and evaluation boundaries
 
-- Demo mode now skips manual signup by creating isolated Better Auth visitors. Its fresh-workspace action does not delete old demo accounts or organisations; long-running public deployments need retention cleanup. The in-process signup limiter is not a distributed abuse control. Live AI still depends on the unresolved Bedrock SSL path.
+- Demo mode now skips manual signup by creating isolated Better Auth visitors. Its fresh-workspace action does not delete old demo accounts or organisations; long-running public deployments need retention cleanup. The in-process signup limiter is not a distributed abuse control. Live AI still depends on Bedrock account access.
 
 - Five live classification cases are blocked because the evaluator did not request a model call and the last Bedrock probe failed. A passing deterministic agent test does not establish live answer quality.
 - Three evaluation cases require real draft PR, approved PRD and requester-confirmed resolution records. Those records did not exist in the measured run.

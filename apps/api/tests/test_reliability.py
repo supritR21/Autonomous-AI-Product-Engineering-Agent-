@@ -2,13 +2,23 @@ from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
 import pytest
+from botocore.exceptions import ClientError
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
 
 from app import followups, lifecycle, observability
+from app.workflow_tasks import failure_state
 from app.database import Base
 from app.models import (EngineeringProposal, FollowUp, Issue, Membership, Message,
                         ModelCall, Organisation)
+
+
+def test_bedrock_account_denial_blocks_run_with_actionable_message():
+    error = ClientError({"Error": {"Code": "ValidationException", "Message": "Operation not allowed"}}, "Converse")
+    status, message = failure_state(error)
+    assert status == "blocked"
+    assert "Bedrock" in message and "account verification" in message
+    assert failure_state(ValueError("Malformed model output"))[0] == "failed"
 
 
 def sessions():
