@@ -1,5 +1,7 @@
 # ResolveAI
 
+[Watch the ResolveAI prototype demonstration video](https://drive.google.com/file/d/1OQKdONzoha9_-7EfACnsIOUs5Sq674FJ/view?usp=sharing)
+
 **An evidence grounded product and engineering agent, demonstrated with CollectOps.**
 
 ResolveAI accepts a request, gathers missing context, investigates bugs against real application evidence, drafts product requirements, and prepares code changes for human review. CollectOps is the companion collection application with seeded records, business rules, and three intentional defects.
