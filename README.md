@@ -4,7 +4,7 @@
 
 ResolveAI accepts a request, gathers missing context, investigates bugs against real application evidence, drafts product requirements, and prepares code changes for human review. CollectOps is the companion collection application with seeded records, business rules, and three intentional defects.
 
-> **Current status · 13 December 2026:** Local Compose installation and smoke checks pass. The API suite passes **39 tests**. The last evaluation recorded **31 passed, 0 failed, 8 blocked** out of 39. Live Bedrock decisions, a real draft PR, external database and broker connections, and cloud deployment are not verified. See [evaluation](docs/EVALUATION.md) and [limitations](docs/LIMITATIONS.md).
+> **Current status · 13 December 2026:** Local Compose installation and smoke checks pass. The API suite passes **61 tests against PostgreSQL**. The stored deterministic evaluation recorded **31 passed, 0 failed, 8 blocked** out of 39; a separate bounded OpenAI probe passed all five live classification cases once. One live CollectOps investigation completed, while other investigation runs failed on model formatting. A real draft PR, external database and broker connections, and cloud deployment are not verified. See [evaluation](docs/EVALUATION.md) and [limitations](docs/LIMITATIONS.md).
 
 ## Explore the project
 
@@ -63,7 +63,8 @@ Replace `you@example.com` with the email you used at signup. No demo password is
 | --- | --- | --- |
 | Local database and service authentication | Generated `DATABASE_URL`, `AUTH_DATABASE_URL`, `COLLECTOPS_DATABASE_URL`, read-only URL, passwords, and service tokens | No manual secret is needed for the basic local run. |
 | Frictionless local demo | `DEMO_MODE=true`, `COLLECTOPS_PUBLIC_URL` | Generated local env enables demo mode; production template defaults to `false`. |
-| Live Bedrock decisions | `MODEL_PROVIDER=bedrock`, `AWS_REGION`, `BEDROCK_MODEL_ID`, `AWS_BEARER_TOKEN_BEDROCK` | The bearer key is present locally, but the latest request failed at SSL before key validity could be determined. |
+| Live OpenAI decisions | `MODEL_PROVIDER=openai`, `OPENAI_API_KEY`, `OPENAI_FAST_MODEL` | The local stack uses the configured low-cost model. Five classification probes passed once; investigation formatting remains intermittent. |
+| Optional Bedrock decisions | `MODEL_PROVIDER=bedrock`, `AWS_REGION`, `BEDROCK_MODEL_ID`, `AWS_BEARER_TOKEN_BEDROCK` | Minimal Converse calls reached Bedrock but returned `Operation not allowed` for this account. |
 | GitHub source and draft PRs | `GITHUB_REPOSITORY`, `GITHUB_SOURCE_PREFIX=backend`, `GITHUB_TOKEN` | Repository read works; draft PR write is unverified. |
 | External Neon and Upstash | `DATABASE_URL`, `MIGRATION_DATABASE_URL`, `AUTH_DATABASE_URL`, `REDIS_URL` | Keep local defaults until those external connections pass. |
 
