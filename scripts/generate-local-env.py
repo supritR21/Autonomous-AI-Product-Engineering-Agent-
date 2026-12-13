@@ -16,6 +16,7 @@ def main():
     collectops = token_hex(32)
     reader = token_hex(32)
     values = {
+        "DEMO_MODE": "true",
         "POSTGRES_PASSWORD": token_hex(32),
         "RESOLVEAI_DB_PASSWORD": platform,
         "COLLECTOPS_DB_PASSWORD": collectops,

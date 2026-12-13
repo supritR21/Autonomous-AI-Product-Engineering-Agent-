@@ -16,4 +16,6 @@ Secrets belong in the ignored `.env` or `.runtime/local.env`, never in Git. Loca
 
 ## Remaining gaps
 
+Demo mode creates a unique Better Auth identity and organisation for each visitor; it keeps JWT and membership checks, and role switches are audited server-side. Demo organisations cannot publish GitHub PRs and have issue, message and evaluation quotas. Its in-process signup limiter is not sufficient for an internet-facing deployment; use a trusted reverse proxy with durable rate limits and a disposable environment. See `DEMO_MODE.md`.
+
 Live Bedrock, Neon and Upstash connectivity failed during the last external check, so their authentication and transport paths are unverified. The application GitHub token has not produced a real draft PR. The local runner is not a substitute for a dedicated untrusted-code execution service. Rate limiting, alert delivery and disaster recovery have not been validated in production. See `LIMITATIONS.md`.

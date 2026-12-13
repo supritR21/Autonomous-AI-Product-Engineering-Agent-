@@ -5,7 +5,7 @@
 ## Before recording
 
 1. Run `.\scripts\start-local.ps1` and `.\scripts\test-local.ps1` from the ResolveAI root.
-2. Open `http://localhost:3000/signup` and create a user. Grant a local admin membership with `docker compose -p resolveai_local --env-file .runtime/local.env exec api python -m app.grant_membership you@example.com admin`.
+2. Open `http://localhost:3000`. With local `DEMO_MODE=true`, a private demo organisation and business-user session are created automatically. Use the sidebar selector to change to product manager, engineer or demo administrator when a scenario needs that role. The backend records the active demo identity and role.
 3. Open CollectOps at `http://localhost:3001`. Reset its fixture with `.\scripts\reset-demo.ps1` if prior work changed records.
 4. Keep the [evaluation report](EVALUATION.md) and [limitations](LIMITATIONS.md) visible. Bedrock currently fails at SSL, so do not present deterministic tests as a live AI demonstration.
 

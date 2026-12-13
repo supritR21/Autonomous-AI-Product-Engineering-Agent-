@@ -4,13 +4,13 @@
 
 ResolveAI accepts a request, gathers missing context, investigates bugs against real application evidence, drafts product requirements, and prepares code changes for human review. CollectOps is the companion collection application with seeded records, business rules, and three intentional defects.
 
-> **Current status · 13 December 2026:** Local Compose installation and smoke checks pass. The API suite passes **38 tests**. The last evaluation recorded **31 passed, 0 failed, 8 blocked** out of 39. Live Bedrock decisions, a real draft PR, external database and broker connections, and cloud deployment are not verified. See [evaluation](docs/EVALUATION.md) and [limitations](docs/LIMITATIONS.md).
+> **Current status · 13 December 2026:** Local Compose installation and smoke checks pass. The API suite passes **39 tests**. The last evaluation recorded **31 passed, 0 failed, 8 blocked** out of 39. Live Bedrock decisions, a real draft PR, external database and broker connections, and cloud deployment are not verified. See [evaluation](docs/EVALUATION.md) and [limitations](docs/LIMITATIONS.md).
 
 ## Explore the project
 
 | If you want to… | Start here |
 | --- | --- |
-| Run the system | [Quick start](#quick-start) and [deployment guide](docs/DEPLOYMENT.md) |
+| Run the system | [Quick start](#quick-start), [demo mode](docs/DEMO_MODE.md), and [deployment guide](docs/DEPLOYMENT.md) |
 | Understand the design | [Architecture](docs/ARCHITECTURE.md) and [security](docs/SECURITY.md) |
 | Explore the interface | [Frontend experience](docs/FRONTEND.md) |
 | Reproduce the five assignment scenarios | [Demo guide](docs/DEMO_GUIDE.md) |
@@ -47,7 +47,9 @@ From the repository root:
 .\scripts\test-local.ps1
 ```
 
-Open [ResolveAI](http://localhost:3000/signup) and [CollectOps](http://localhost:3001). Sign up for ResolveAI, then give that account a local admin membership:
+Open [ResolveAI](http://localhost:3000) and [CollectOps](http://localhost:3001). The generated local configuration enables demo mode: ResolveAI opens a fresh, isolated workspace without registration. Switch between business user, product manager, engineer and demo administrator in the sidebar. CollectOps exposes its seeded sample records directly.
+
+For ordinary authentication instead, set `DEMO_MODE=false` in `.runtime/local.env`, restart, sign up at `/signup`, and give that account a local admin membership:
 
 ```powershell
 docker compose -p resolveai_local --env-file .runtime/local.env exec api python -m app.grant_membership you@example.com admin
@@ -60,6 +62,7 @@ Replace `you@example.com` with the email you used at signup. No demo password is
 | Goal | Variables in `.runtime/local.env` | Notes |
 | --- | --- | --- |
 | Local database and service authentication | Generated `DATABASE_URL`, `AUTH_DATABASE_URL`, `COLLECTOPS_DATABASE_URL`, read-only URL, passwords, and service tokens | No manual secret is needed for the basic local run. |
+| Frictionless local demo | `DEMO_MODE=true`, `COLLECTOPS_PUBLIC_URL` | Generated local env enables demo mode; production template defaults to `false`. |
 | Live Bedrock decisions | `MODEL_PROVIDER=bedrock`, `AWS_REGION`, `BEDROCK_MODEL_ID`, `AWS_BEARER_TOKEN_BEDROCK` | The bearer key is present locally, but the latest request failed at SSL before key validity could be determined. |
 | GitHub source and draft PRs | `GITHUB_REPOSITORY`, `GITHUB_SOURCE_PREFIX=backend`, `GITHUB_TOKEN` | Repository read works; draft PR write is unverified. |
 | External Neon and Upstash | `DATABASE_URL`, `MIGRATION_DATABASE_URL`, `AUTH_DATABASE_URL`, `REDIS_URL` | Keep local defaults until those external connections pass. |

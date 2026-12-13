@@ -28,6 +28,7 @@ services:
       - ./sandbox-app/business-rules:/approved-business-rules:ro
       - ./sandbox-app/backend/app:/approved-source:ro
     environment:
+      DEMO_MODE: ${DEMO_MODE:-false}
       DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
       MIGRATION_DATABASE_URL: ${MIGRATION_DATABASE_URL:-}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
@@ -102,6 +103,8 @@ services:
   web:
     build: ./apps/web
     environment:
+      DEMO_MODE: ${DEMO_MODE:-false}
+      COLLECTOPS_PUBLIC_URL: ${COLLECTOPS_PUBLIC_URL:-http://localhost:3001}
       AUTH_DATABASE_URL: ${AUTH_DATABASE_URL:?set AUTH_DATABASE_URL}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET}
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:3000}

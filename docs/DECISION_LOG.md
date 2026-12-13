@@ -16,6 +16,7 @@ These are the decisions implemented in the repository, their alternatives, and t
 | ADR-08 | Retrieval of verified knowledge rather than automatic fine-tuning | Continuous fine-tuning; unrestricted AI memory | Easier updates, revocation and provenance | Retrieval quality depends on curation and embedding quality. |
 | ADR-09 | Local generated env separate from external `.env` | One shared environment for all runs | Preserve a reproducible local stack when Neon or Upstash fail | Credentials must be copied intentionally for optional live services. |
 | ADR-10 | Explicit pass, fail and blocked evaluation results | Treat unavailable integrations as passes or omit them | Keep the submission evidence honest | Current 8 blocked cases prevent full end-to-end acceptance. |
+| ADR-11 | Opt-in demo mode with per-visitor Better Auth identity and organisation | Shared administrator account; disabling auth | Remove evaluator friction while preserving JWT, membership and audit checks | Each visitor creates records; public deployment needs durable rate limits and cleanup. |
 
 ## Implementation notes and evidence
 
@@ -32,5 +33,9 @@ Engineering proposals are limited to one exact replacement in `app/services.py`.
 Stakeholder statements and PRD versions are immutable; a human conflict decision cites the original requirements. New scope invalidates previous approval. Verified knowledge is versioned and organisation-scoped. Celery Beat scans blockers and PR status every 15 minutes. Merge, deployment and requester confirmation remain distinct. The final local review passed three isolated clean installs, 38 API tests, and the 39-case evaluation with 31 passes, no failures and 8 blocks. A duplicate queued engineering job now locks the proposal row and returns if work is already active.
 
 ## Supplied-source and deployment decisions
+
+### 13 December 2026 · Demo access
+
+The generated local env now enables demo mode, while the deployment template defaults to disabled. Each visitor gets a random Better Auth account and isolated organisation. A sidebar role switch changes server membership and writes an audit event. The API caps demo issues, messages and evaluations and blocks GitHub publication for demo organisations regardless of the mode flag. Two independent sessions passed cross-organisation denial; a business user was denied an admin endpoint; an engineer role switch succeeded. Live AI scenarios remain blocked by Bedrock SSL.
 
 The original assignment PDF was not provided. The user supplied development blueprint and later deliverables brief define the documented scope. The user will perform external deployment; the repository provides a [deployment runbook](DEPLOYMENT.md) and does not claim a live release. The latest local integration probe reached GitHub for reads, but Bedrock failed at SSL. The supplied Neon URL also failed PostgreSQL connection checks despite TCP reachability. These are open limitations, not completed integrations.

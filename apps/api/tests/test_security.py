@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from app.database import Base
 from app.models import Membership, Organisation
 from app.security import require_membership
+from app.main import is_demo_org
 
 
 def test_organisation_isolation_and_roles():
@@ -21,3 +22,14 @@ def test_organisation_isolation_and_roles():
                 assert False, "access should be denied"
             except HTTPException as exc:
                 assert exc.status_code == 403
+
+
+def test_demo_organisation_boundary_persists_when_mode_is_off():
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    with Session(engine) as db:
+        db.add_all([Organisation(id=1, name="CollectOps Demo"),
+                    Organisation(id=2, name="Demo Workspace visitor-2")])
+        db.commit()
+        assert not is_demo_org(db, 1)
+        assert is_demo_org(db, 2)

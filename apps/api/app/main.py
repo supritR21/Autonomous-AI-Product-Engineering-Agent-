@@ -9,7 +9,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -32,6 +32,11 @@ from .workflow_tasks import execute_run
 
 
 app = FastAPI(title="ResolveAI API")
+
+
+def is_demo_org(db: Session, org_id: int) -> bool:
+    org = db.get(Organisation, org_id)
+    return bool(org and org.name.startswith("Demo Workspace "))
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:3000"], allow_methods=["GET", "POST"], allow_headers=["Authorization", "Content-Type"])
 request_logger = logging.getLogger("resolveai.requests")
 
@@ -251,6 +256,8 @@ def list_issues(org_id: int, user_id: str = Depends(current_user), db: Session =
 @app.post("/api/v1/organisations/{org_id}/issues", status_code=201)
 def create_issue(org_id: int, body: IssueIn, user_id: str = Depends(current_user), db: Session = Depends(get_db)):
     require_membership(org_id, ROLES, user_id, db)
+    if is_demo_org(db, org_id) and db.scalar(select(func.count(Issue.id)).where(Issue.organisation_id == org_id)) >= 8:
+        raise HTTPException(429, "Demo workspace request limit reached")
     issue_id, run_id = str(uuid4()), str(uuid4())
     now = datetime.now(timezone.utc)
     issue = Issue(id=issue_id, organisation_id=org_id, title=body.title, description=body.description,
@@ -317,6 +324,8 @@ def reopen_issue_request(org_id: int, issue_id: str, body: ReopenIn,
 def add_message(org_id: int, issue_id: str, body: MessageIn,
                 user_id: str = Depends(current_user), db: Session = Depends(get_db)):
     issue = issue_for_user(org_id, issue_id, user_id, db)
+    if is_demo_org(db, org_id) and db.scalar(select(func.count(Message.id)).where(Message.issue_id == issue_id)) >= 20:
+        raise HTTPException(429, "Demo conversation limit reached")
     active = db.scalar(select(WorkflowRun).where(WorkflowRun.issue_id == issue_id,
         WorkflowRun.status.in_(["pending", "running"])))
     if active is not None:
@@ -505,6 +514,8 @@ def approve_publication(org_id: int, issue_id: str, proposal_id: str, body: Appr
 def publish_approved_patch(org_id: int, issue_id: str, proposal_id: str,
                            user_id: str = Depends(current_user), db: Session = Depends(get_db)):
     proposal = engineering_for_user(org_id, issue_id, proposal_id, user_id, db)
+    if is_demo_org(db, org_id):
+        raise HTTPException(403, "External publication is disabled for demo workspaces")
     if proposal.status not in {"publish_approved", "publish_failed"}:
         raise HTTPException(409, "Publication approval is required")
     try:
@@ -719,6 +730,11 @@ def operational_metrics(org_id: int, user_id: str = Depends(current_user), db: S
 def start_evaluation(org_id: int, body: EvaluationIn,
                      user_id: str = Depends(current_user), db: Session = Depends(get_db)):
     require_membership(org_id, {"admin"}, user_id, db)
+    if is_demo_org(db, org_id):
+        if body.live_models:
+            raise HTTPException(403, "Live model evaluations are disabled for demo workspaces")
+        if db.scalar(select(func.count(EvaluationRun.id)).where(EvaluationRun.organisation_id == org_id)) >= 1:
+            raise HTTPException(429, "Demo evaluation limit reached")
     run = EvaluationRun(id=str(uuid4()), organisation_id=org_id, requested_by=user_id,
         status="pending", case_count=0, passed_count=0, failed_count=0, blocked_count=0)
     db.add(run)

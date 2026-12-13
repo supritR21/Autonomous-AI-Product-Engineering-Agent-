@@ -79,3 +79,7 @@ Modification approval and publication approval are separate. Both bind repositor
 ## Runtime and deployment
 
 The local Compose stack runs the API, web, worker, Beat, runner, CollectOps API and web, PostgreSQL and Redis. API `/ready` checks database access; web `/api/health` checks process availability. Both APIs migrate at startup; CollectOps seeds its fixture. The generated local env keeps development independent of optional Neon and Upstash connections. A production release requires a TLS edge, managed secrets, backup strategy and stronger runner isolation; no external release has been verified. See [deployment](DEPLOYMENT.md).
+
+### Demo session path
+
+When `DEMO_MODE=true`, the root route creates a random Better Auth user and a unique `Demo Workspace` organisation, then sets the normal HTTP-only session cookie. The API still verifies a JWT and checks membership for every organisation request. The sidebar role selector updates that visitor's membership through a same-origin server route and writes an audit event. Demo organisations have request and evaluation quotas, and the API rejects GitHub publication even if the user selects the demo administrator role. The fresh-workspace action creates another isolated organisation; it does not erase prior records. See [demo mode](DEMO_MODE.md) and [security](SECURITY.md).

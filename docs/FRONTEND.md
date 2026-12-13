@@ -11,6 +11,7 @@ The shared shell in `apps/web/src/components/app-shell.tsx` supplies desktop nav
 | Journey | UI behavior | Source of truth |
 | --- | --- | --- |
 | New request | One natural-language field; a short title is suggested from the first sentence and can be edited. | Existing issue creation API still requires a title and description. |
+| Demo organisation routing | The form resolves the active session's organisation before enabling Submit and corrects stale or missing `org` URLs. | Organisation membership API; the backend still rejects cross-organisation requests. |
 | Requests | List with actual statuses and client-side status filter. | Organisation-scoped issue API. |
 | Issue workspace | Conversation and evidence sit side by side on wide screens and stack on mobile. Classification, workflow runs, root cause, product requirements, engineering proposals and follow-ups stay on the page. | Existing issue detail and SSE endpoints. |
 | Approvals | An inbox lists real patch and PRD records awaiting review and links to the exact issue context. | Organisation issue and detail APIs. |
@@ -18,6 +19,8 @@ The shared shell in `apps/web/src/components/app-shell.tsx` supplies desktop nav
 | Overview | Shows actual organisation membership and role, with links to requests and follow-ups. | Auth session and organisation API. |
 
 The shell does not weaken server permissions. Approval and publication still require their existing backend checks. No sample metric is displayed as a real result.
+
+With `DEMO_MODE=true`, the root URL opens the dashboard through a server-created Better Auth session. The sidebar shows the active demo role and a fresh-workspace action. Role changes update the organisation membership on the server and are audited. The overview uses actual issue and follow-up counts and offers five prefilled scenario prompts. CollectOps remains directly accessible. See [demo mode](DEMO_MODE.md).
 
 ## Verification and limits
 
