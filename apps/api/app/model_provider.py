@@ -1,14 +1,34 @@
 """Structured OpenAI calls shared by workflow stages, with bounded cost and logging."""
 import json
+import logging
 import os
 
 from openai import OpenAI
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from .observability import record_model_call, started
 
 
 DEFAULT_OPENAI_MODEL = "gpt-6-luna"
+logger = logging.getLogger(__name__)
+
+
+def recover_single_json(error: ValidationError, response_model: type[BaseModel]) -> BaseModel | None:
+    """Accept one schema-valid object if a model appended a short stray token."""
+    details = error.errors()
+    if not details or details[0].get("type") != "json_invalid":
+        return None
+    raw = details[0].get("input")
+    if not isinstance(raw, str) or not raw.lstrip().startswith("{"):
+        return None
+    try:
+        value, end = json.JSONDecoder().raw_decode(raw.lstrip())
+        suffix = raw.lstrip()[end:].strip()
+        if not suffix or len(suffix) > 32 or any(char in suffix for char in "{}[]"):
+            return None
+        return response_model.model_validate(value)
+    except (ValueError, ValidationError):
+        return None
 
 
 def provider() -> str:
@@ -30,6 +50,14 @@ def openai_structured(prompt: str, context: object, response_model: type[BaseMod
             input=[{"role": "user", "content": json.dumps(context, default=str)}],
             text_format=response_model, max_output_tokens=max_tokens, store=False,
             **({"reasoning": {"effort": "none"}} if model == "gpt-6-luna" else {}))
+    except ValidationError as exc:
+        recovered = recover_single_json(exc, response_model)
+        if recovered is not None:
+            logger.warning("model_structured_response_recovered phase=%s model=%s", phase, model)
+            record_model_call(metadata or {}, phase, "openai", model, began)
+            return recovered
+        record_model_call(metadata or {}, phase, "openai", model, began, error=exc)
+        raise
     except Exception as exc:
         record_model_call(metadata or {}, phase, "openai", model, began, error=exc)
         raise

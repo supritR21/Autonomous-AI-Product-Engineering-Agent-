@@ -4,6 +4,7 @@ from uuid import uuid4
 
 from celery import shared_task
 from botocore.exceptions import ClientError, NoCredentialsError
+from pydantic import ValidationError
 from langgraph.checkpoint.postgres import PostgresSaver
 from langgraph.types import Command
 from sqlalchemy import select, text
@@ -19,6 +20,8 @@ def event(db, issue_id: str, run_id: str, kind: str, payload: dict):
 
 
 def failure_state(exc: Exception) -> tuple[str, str]:
+    if isinstance(exc, ValidationError) and any(item.get("type") == "json_invalid" for item in exc.errors()):
+        return ("failed", "The model returned an invalid structured response. Retry the workflow or select a stronger model.")
     body = getattr(exc, "body", None)
     code = getattr(exc, "code", None) or (body.get("code") if isinstance(body, dict) else None)
     if getattr(exc, "status_code", None) == 429 and code in {"insufficient_quota", "billing_hard_limit_reached"}:

@@ -67,3 +67,12 @@ def test_exhausted_openai_quota_is_blocked():
     error = SimpleNamespace(status_code=429, code="insufficient_quota")
     status, message = failure_state(error)
     assert status == "blocked" and "quota" in message.lower()
+
+
+def test_one_valid_json_object_can_be_recovered_from_stray_model_token():
+    with pytest.raises(Exception) as caught:
+        Example.model_validate_json('{"answer":"ok"}4')
+    assert model_provider.recover_single_json(caught.value, Example) == Example(answer="ok")
+    with pytest.raises(Exception) as second:
+        Example.model_validate_json('{"answer":"ok"}{"answer":"different"}')
+    assert model_provider.recover_single_json(second.value, Example) is None
