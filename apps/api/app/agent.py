@@ -41,6 +41,7 @@ class AgentState(TypedDict, total=False):
     root_cause: str | None
     product_status: str
     prd_version_id: str | None
+    reuse_classification: bool
 
 
 SYSTEM_PROMPT = """You triage a product or engineering request. Use only supplied conversation and same-organisation issue summaries as facts.
@@ -101,9 +102,17 @@ def decide_with_bedrock(state: AgentState) -> Decision:
 
 
 def classify(state: AgentState) -> AgentState:
+    if state.get("reuse_classification") and state.get("category") in {
+        "bug", "new_feature", "enhancement", "configuration_or_operational"
+    }:
+        return {"workflow_status": "classified"}
     result = decide(state)
     valid_ids = {item["id"] for item in state["conversation"]} | {item["id"] for item in state.get("related_issues", [])}
     evidence_ids = [item for item in result.evidence_message_ids if item in valid_ids]
+    if result.category == "duplicate" and not set(evidence_ids).intersection(
+        item["id"] for item in state.get("related_issues", [])
+    ):
+        raise ValueError("Duplicate assessment requires a cited related issue in this organisation")
     question = result.question.strip() if result.question else None
     return {
         "category": result.category,
@@ -128,7 +137,10 @@ def route(state: AgentState, enable_investigation: bool = False,
 
 
 def ask_user(state: AgentState) -> AgentState:
-    answer = interrupt({"question": state["question"]})
+    question = (state.get("question") or "").strip()
+    if not question:
+        raise ValueError("Clarification requires a question")
+    answer = interrupt({"type": "USER_INPUT_REQUIRED", "issue_id": state["issue_id"], "question": question})
     if not isinstance(answer, dict) or not answer.get("id") or not answer.get("content"):
         raise ValueError("A message ID and answer are required to resume")
     return {"conversation": [*state["conversation"], answer], "question": None, "needs_more_information": False}

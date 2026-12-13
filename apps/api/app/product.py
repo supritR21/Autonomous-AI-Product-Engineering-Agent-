@@ -274,7 +274,10 @@ def route(state: ProductState) -> str:
 
 
 def ask_user(state: ProductState) -> ProductState:
-    answer = interrupt({"question": state["question"]})
+    question = (state.get("question") or "").strip()
+    if not question:
+        raise ValueError("Product clarification requires a question")
+    answer = interrupt({"type": "USER_INPUT_REQUIRED", "issue_id": state["issue_id"], "question": question})
     if not isinstance(answer, dict) or not answer.get("id") or not answer.get("content"):
         raise ValueError("A message ID and answer are required")
     return {"conversation": [*state.get("conversation", []), answer], "question": None}
