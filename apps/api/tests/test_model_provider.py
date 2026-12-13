@@ -1,0 +1,68 @@
+from types import SimpleNamespace
+
+import pytest
+from pydantic import BaseModel
+
+from app import agent, engineering, model_provider, product
+from app.workflow_tasks import failure_state
+
+
+class Example(BaseModel):
+    answer: str
+
+
+def test_openai_structured_call_uses_mini_model_and_records_tokens(monkeypatch):
+    calls = []
+    records = []
+
+    class FakeResponses:
+        def parse(self, **kwargs):
+            calls.append(kwargs)
+            return SimpleNamespace(output_parsed=Example(answer="ok"),
+                usage=SimpleNamespace(input_tokens=24, output_tokens=6))
+
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+    monkeypatch.delenv("OPENAI_FAST_MODEL", raising=False)
+    monkeypatch.setattr(model_provider, "OpenAI", lambda **kwargs: SimpleNamespace(responses=FakeResponses()))
+    monkeypatch.setattr(model_provider, "record_model_call", lambda *args, **kwargs: records.append((args, kwargs)))
+
+    result = model_provider.openai_structured("Answer briefly", {"message": "Hi"}, Example,
+        "classification", {"organisation_id": 1, "issue_id": "issue-1"}, max_tokens=80)
+
+    assert result.answer == "ok"
+    assert calls[0]["model"] == model_provider.DEFAULT_OPENAI_MODEL
+    assert calls[0]["max_output_tokens"] == 80
+    assert calls[0]["store"] is False
+    assert calls[0]["text_format"] is Example
+    assert records[0][1]["response"]["usage"] == {"inputTokens": 24, "outputTokens": 6}
+
+
+def test_openai_requires_key_and_dispatches_without_bedrock(monkeypatch):
+    monkeypatch.setenv("MODEL_PROVIDER", "openai")
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    with pytest.raises(RuntimeError, match="OPENAI_API_KEY"):
+        model_provider.openai_structured("Prompt", {}, Example, "test")
+    decision = agent.Decision(category="bug", confidence=0.8, justification="Mismatch",
+        evidence_message_ids=["m1"], needs_more_information=False, question=None)
+    monkeypatch.setattr(agent, "openai_structured", lambda *args, **kwargs: decision)
+    assert agent.decide({"conversation": [{"id": "m1", "content": "Mismatch"}]}).category == "bug"
+
+
+def test_product_and_engineering_use_openai_model(monkeypatch):
+    monkeypatch.setenv("MODEL_PROVIDER", "openai")
+    monkeypatch.setattr(product, "openai_structured",
+        lambda *args, **kwargs: Example(answer="product"))
+    assert product.structured_json("Prompt", {}, Example, "product") == {"answer": "product"}
+
+    proposal = engineering.Solution(summary="Fix the total", rationale="The total includes unpaid amounts",
+        evidence_ids=["one", "two"], target_test="test_collection_policy", old="old", new="new")
+    monkeypatch.setattr(engineering, "openai_structured", lambda *args, **kwargs: proposal)
+    issue = SimpleNamespace(organisation_id=1, id="issue-1", title="Wrong total",
+        description="Incorrect", root_cause="Unpaid amount included")
+    assert engineering.generate_solution(issue, [], "source").summary == "Fix the total"
+
+
+def test_exhausted_openai_quota_is_blocked():
+    error = SimpleNamespace(status_code=429, code="insufficient_quota")
+    status, message = failure_state(error)
+    assert status == "blocked" and "quota" in message.lower()

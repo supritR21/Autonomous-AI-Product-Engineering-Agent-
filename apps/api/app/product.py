@@ -17,6 +17,7 @@ from .database import SessionLocal
 from .knowledge import add_knowledge, search_knowledge
 from .models import (ActivityEvent, AuditEvent, EngineeringTicket, Issue, Message, PRDApproval,
                      PRDVersion, RequirementConflict, StakeholderRequirement)
+from .model_provider import openai_structured, provider
 from .observability import record_model_call, started
 
 
@@ -102,8 +103,12 @@ Never silently choose a side. Never claim an unverified AI conclusion is policy.
 """
 
 
-def bedrock_json(prompt: str, context: dict, schema: dict, name: str, max_tokens: int = 3000,
-                 metadata: dict | None = None) -> dict:
+def structured_json(prompt: str, context: dict, response_model: type[BaseModel], name: str,
+                    max_tokens: int = 3000, metadata: dict | None = None) -> dict:
+    if provider() == "openai":
+        return openai_structured(prompt, context, response_model, name, metadata,
+                                 max_tokens=max_tokens).model_dump()
+    schema = response_model.model_json_schema()
     model, region = os.getenv("BEDROCK_MODEL_ID"), os.getenv("AWS_REGION")
     if not model or not region:
         raise RuntimeError("BEDROCK_MODEL_ID and AWS_REGION are required for product work")
@@ -205,8 +210,7 @@ def product_decision(issue: Issue, requirements: list[StakeholderRequirement],
         "resolved_conflicts": [{"requirement_ids": c.requirement_ids, "decision": c.decision,
                                 "chosen_ids": c.decision_requirement_ids} for c in conflicts if c.status == "resolved"],
         "prd_schema": PRDContent.model_json_schema()}
-    schema = ProductDecision.model_json_schema()
-    return ProductDecision.model_validate(bedrock_json(PRODUCT_PROMPT, context, schema, "product_decision",
+    return ProductDecision.model_validate(structured_json(PRODUCT_PROMPT, context, ProductDecision, "product_decision",
         metadata={"organisation_id": issue.organisation_id, "issue_id": issue.id}))
 
 
@@ -325,7 +329,7 @@ def prd_is_approved(db, version: PRDVersion) -> bool:
 def suggest_tickets(version: PRDVersion) -> TicketBatch:
     prompt = "Create actionable engineering tickets from the approved PRD. Each ticket must cite source stakeholder requirement IDs, include acceptance criteria and dependencies. Do not invent approved scope."
     context = {"prd": version.content, "source_requirement_ids": version.requirement_ids}
-    return TicketBatch.model_validate(bedrock_json(prompt, context, TicketBatch.model_json_schema(),
+    return TicketBatch.model_validate(structured_json(prompt, context, TicketBatch,
         "engineering_tickets", max_tokens=2400,
         metadata={"organisation_id": version.organisation_id, "issue_id": version.issue_id}))
 

@@ -19,6 +19,10 @@ def event(db, issue_id: str, run_id: str, kind: str, payload: dict):
 
 
 def failure_state(exc: Exception) -> tuple[str, str]:
+    body = getattr(exc, "body", None)
+    code = getattr(exc, "code", None) or (body.get("code") if isinstance(body, dict) else None)
+    if getattr(exc, "status_code", None) == 429 and code in {"insufficient_quota", "billing_hard_limit_reached"}:
+        return ("blocked", "OpenAI API quota is exhausted. Add billing credit or select another model provider before retrying.")
     if isinstance(exc, ClientError):
         error = exc.response.get("Error", {})
         if error.get("Code") == "ValidationException" and error.get("Message") == "Operation not allowed":

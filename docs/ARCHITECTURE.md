@@ -13,7 +13,8 @@ flowchart TB
     API --> Redis[(Redis broker)]
     Redis --> Worker[Celery worker · LangGraph]
     Beat[Celery Beat · follow-ups] --> Redis
-    Worker --> Model[AWS Bedrock Converse]
+    Worker --> Model[OpenAI Responses or AWS Bedrock Converse]
+    API --> Model
     Worker --> Tools[Read-only tool gateway]
     Tools --> COAPI[CollectOps API]
     Tools --> CODB[(CollectOps PostgreSQL · read-only role)]

@@ -24,7 +24,7 @@ For a separate disposable install check, use `.\scripts\verify-clean-install.ps1
 
 ## Optional live integrations
 
-Edit the ignored `.runtime/local.env`, then restart the stack. For Bedrock, set `MODEL_PROVIDER=bedrock`, `AWS_REGION=ap-southeast-2`, `BEDROCK_MODEL_ID` and `AWS_BEARER_TOKEN_BEDROCK`. For draft PR publication, set `GITHUB_REPOSITORY=supritR21/CollectOps`, `GITHUB_SOURCE_PREFIX=backend`, and a fine-grained `GITHUB_TOKEN` with Contents and Pull requests write access for that repository. Do not paste tokens into chat or commit them. A real model request and draft PR have not yet been verified in this environment. The existing `.env` with Neon and Upstash is separate from the generated local environment.
+Edit the ignored `.runtime/local.env`, then restart the stack. The default model path uses OpenAI: set `MODEL_PROVIDER=openai`, `OPENAI_FAST_MODEL=gpt-5.4-mini`, and `OPENAI_API_KEY`. Classification, investigation, product work, ticket drafting and engineering proposals all use this provider. The sample model rates in `.env.example` support estimated cost reporting; review them if you change models or pricing. An exhausted API balance still blocks live calls. Bedrock remains optional via `MODEL_PROVIDER=bedrock`, `AWS_REGION`, `BEDROCK_MODEL_ID` and `AWS_BEARER_TOKEN_BEDROCK`. For draft PR publication, set `GITHUB_REPOSITORY=supritR21/CollectOps`, `GITHUB_SOURCE_PREFIX=backend`, and a fine-grained `GITHUB_TOKEN` with Contents and Pull requests write access for that repository. Do not paste tokens into chat or commit them. A real model request and draft PR have not yet been verified in this environment. The existing `.env` with Neon and Upstash is separate from the generated local environment.
 
 ## Self deployment plan
 

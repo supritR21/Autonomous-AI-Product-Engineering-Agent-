@@ -47,3 +47,7 @@ An existing Better Auth account without any organisation membership could reach 
 ### 13 December 2026 · Bedrock invocation blocked
 
 The worker has a Bedrock bearer token, targets `ap-southeast-2`, and reaches Converse. A minimal call to both the configured Claude Haiku 4.5 inference profile and Amazon Nova Micro returned `ValidationException: Operation not allowed`. This reproduces the failure independently of the agent prompt and structured-output schema. The workflow now records this exact denial as `blocked` with account-access guidance, and the issue page explains older failed runs the same way. No model answer or successful classification is claimed.
+
+### 13 December 2026 · OpenAI mini model path
+
+The user requested OpenAI with a lower-cost mini model. OpenAI is now the default provider for classification, investigation, product decisions, ticket drafting and engineering proposals; Bedrock remains selectable. Calls share Pydantic structured parsing, capped output tokens, zero SDK retries, no response storage request and token-use recording. The default is `gpt-5.4-mini` with sample input/output rates in the local env. Missing keys and exhausted quota stop runs explicitly. Local tests verify the dispatch and request settings; no live completion is claimed because the key is absent and the user reports expired credit.

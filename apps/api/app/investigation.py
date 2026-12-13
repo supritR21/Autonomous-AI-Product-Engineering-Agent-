@@ -11,6 +11,7 @@ from sqlalchemy import select
 
 from .database import SessionLocal
 from .models import ActivityEvent, Evidence, Hypothesis, Issue
+from .model_provider import openai_structured, provider
 from .observability import record_model_call, started
 from .tool_gateway import REGISTRY, execute_tool
 
@@ -48,12 +49,6 @@ If the evidence is inadequate or tools fail, escalate. Never invent observations
 
 
 def plan_step(state: InvestigationState) -> InvestigationStep:
-    import boto3
-    from botocore.config import Config
-
-    model, region = os.getenv("BEDROCK_MODEL_ID"), os.getenv("AWS_REGION")
-    if not model or not region:
-        raise RuntimeError("BEDROCK_MODEL_ID and AWS_REGION are required for investigation")
     with SessionLocal() as db:
         evidence = db.scalars(select(Evidence).where(Evidence.issue_id == state["issue_id"]).order_by(Evidence.collected_at)).all()
         observations = [{"id": e.id, "source_type": e.source_type, "source_ref": e.source_ref,
@@ -62,6 +57,14 @@ def plan_step(state: InvestigationState) -> InvestigationStep:
                "tools": {name: schema.model_json_schema() for name, schema in REGISTRY.items()},
                "evidence": observations, "last_tool": state.get("last_tool"),
                "remaining_steps": max(0, 8 - state.get("step_count", 0))}
+    if provider() == "openai":
+        return openai_structured(INSTRUCTIONS, context, InvestigationStep, "investigation",
+                                 state, max_tokens=1200)
+    import boto3
+    from botocore.config import Config
+    model, region = os.getenv("BEDROCK_MODEL_ID"), os.getenv("AWS_REGION")
+    if not model or not region:
+        raise RuntimeError("BEDROCK_MODEL_ID and AWS_REGION are required for investigation")
     schema = {
         "type": "object", "additionalProperties": False,
         "properties": {

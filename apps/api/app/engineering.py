@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from .models import AuditEvent, EngineeringProposal, Evidence, Issue, PatchApproval
+from .model_provider import openai_structured, provider
 from .observability import record_model_call, started
 from .tool_gateway import repo_config, source_root
 
@@ -88,13 +89,16 @@ No unrelated refactoring, dependencies, shell commands or new files."""
 
 
 def generate_solution(issue: Issue, evidence: list[Evidence], source: str, feedback: dict | None = None) -> Solution:
-    model, region = os.getenv("BEDROCK_MODEL_ID"), os.getenv("AWS_REGION")
-    if not model or not region:
-        raise RuntimeError("BEDROCK_MODEL_ID and AWS_REGION are required for solution generation")
     context = {"issue": {"title": issue.title, "description": issue.description, "root_cause": issue.root_cause},
                "evidence": [{"id": e.id, "source_type": e.source_type, "source_ref": e.source_ref,
                              "content": json.dumps(e.content)[:3000]} for e in evidence[-12:]],
                "source": source, "previous_test_feedback": feedback}
+    metadata = {"organisation_id": issue.organisation_id, "issue_id": issue.id}
+    if provider() == "openai":
+        return openai_structured(PROMPT, context, Solution, "solution", metadata, max_tokens=1800)
+    model, region = os.getenv("BEDROCK_MODEL_ID"), os.getenv("AWS_REGION")
+    if not model or not region:
+        raise RuntimeError("BEDROCK_MODEL_ID and AWS_REGION are required for solution generation")
     schema = {"type": "object", "additionalProperties": False,
               "properties": {"summary": {"type": "string"}, "rationale": {"type": "string"},
                 "evidence_ids": {"type": "array", "items": {"type": "string"}},
@@ -104,7 +108,6 @@ def generate_solution(issue: Issue, evidence: list[Evidence], source: str, feedb
     client = boto3.client("bedrock-runtime", region_name=region,
                           config=Config(connect_timeout=10, read_timeout=150, retries={"max_attempts": 2}))
     began = started()
-    metadata = {"organisation_id": issue.organisation_id, "issue_id": issue.id}
     try:
         response = client.converse(modelId=model, system=[{"text": PROMPT}],
             messages=[{"role": "user", "content": [{"text": json.dumps(context, default=str)}]}],
